@@ -20,6 +20,10 @@ public class FaqOnboardService {
 
     private static final Logger log = LoggerFactory.getLogger(FaqOnboardService.class);
 
+    /** 本系统创建的凭据统一带这个备注，重复接入时按它找回来轮换密钥。 */
+    static final String MANAGED_REMARK = "LiteERP 系统设置页自动注册";
+
+
     private final FaqOnboardClient onboardClient;
     private final FaqConfigService configService;
     private final FaqClient faqClient;
@@ -79,8 +83,16 @@ public class FaqOnboardService {
         data.put("step", "issue");
         FaqOnboardClient.IssuedApp issued;
         try {
-            issued = onboardClient.createApp(baseUrl, session, appName,
-                    "LiteERP 系统设置页自动注册", clientIp.suggestedCidr(), "LiteERP 服务器出口");
+            // 重复接入时轮换已有凭据：每点一次就新建会把门户的凭据配额（默认 3 条）耗光
+            String existingAppId = findManagedAppId(baseUrl, session);
+            if (existingAppId != null) {
+                issued = onboardClient.rotateApp(baseUrl, session, existingAppId);
+                data.put("rotated", true);
+            } else {
+                issued = onboardClient.createApp(baseUrl, session, appName, MANAGED_REMARK,
+                        clientIp.suggestedCidr(), "LiteERP 服务器出口");
+                data.put("rotated", false);
+            }
         } catch (FaqOnboardClient.OnboardException ex) {
             return fail(data, "issue", ex);
         }
@@ -128,8 +140,23 @@ public class FaqOnboardService {
         return data;
     }
 
-    private static Map<String, Object> fail(Map<String, Object> data, String step, FaqOnboardClient.OnboardException ex) {
-        data.put("ok", false);
+    /** 找出本系统此前创建、可以轮换的凭据；找不到返回 null 表示需要新建。 */
+    private String findManagedAppId(String baseUrl, FaqOnboardClient.Session session) {
+        try {
+            for (FaqOnboardClient.AppBrief app : onboardClient.listApps(baseUrl, session)) {
+                if (MANAGED_REMARK.equals(app.remark()) && "DB".equalsIgnoreCase(app.source())) {
+                    return app.appId();
+                }
+            }
+            return null;
+        } catch (FaqOnboardClient.OnboardException ex) {
+            // 列不出来就直接新建，失败信息留给后续步骤暴露
+            log.warn("[faq] 读取凭据列表失败，按新建处理：{} {}", ex.code(), ex.getMessage());
+            return null;
+        }
+    }
+
+    private static Map<String, Object> fail(Map<String, Object> data, String step, FaqOnboardClient.OnboardException ex) {        data.put("ok", false);
         data.put("step", step);
         data.put("code", ex.code());
         data.put("message", ex.getMessage());

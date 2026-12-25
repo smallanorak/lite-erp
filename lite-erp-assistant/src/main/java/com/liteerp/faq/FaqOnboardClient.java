@@ -97,6 +97,31 @@ public class FaqOnboardClient {
         return auth(baseUrl, LOGIN, body);
     }
 
+    /** 列出当前租户下的接入凭据（不含明文 secret）。 */
+    public List<AppBrief> listApps(String baseUrl, Session session) {
+        JsonNode data = call(baseUrl, "GET", APPS, null, session);
+        List<AppBrief> list = new ArrayList<>();
+        for (JsonNode item : data) {
+            list.add(new AppBrief(text(item, "appId"), text(item, "name"),
+                    text(item, "remark"), text(item, "source"), text(item, "ipPolicyMode")));
+        }
+        return list;
+    }
+
+    /**
+     * 轮换已有凭据的密钥：用于重复接入，避免每点一次就新建一条、把租户配额耗尽。
+     * 明文 secret 只在本次响应出现。
+     */
+    public IssuedApp rotateApp(String baseUrl, Session session, String appId) {
+        JsonNode data = call(baseUrl, "POST", APPS + "/" + appId + "/rotate", "{}", session);
+        JsonNode app = data.path("app");
+        String secret = text(data, "secret");
+        if (secret == null) {
+            throw new OnboardException("ROTATE_FAILED", "平台没有返回新密钥，请到门户确认凭据状态");
+        }
+        return new IssuedApp(appId, secret, text(app, "name"), text(app, "ipPolicyMode"));
+    }
+
     /** 申请接入凭据：服务端生成 appId 与 secret，明文 secret 只在本次响应出现。 */
     public IssuedApp createApp(String baseUrl, Session session, String name, String remark,
                                String cidr, String ipRemark) {
@@ -258,6 +283,15 @@ public class FaqOnboardClient {
      * @param ipPolicyMode IP 策略模式
      */
     public record IssuedApp(String appId, String appSecret, String name, String ipPolicyMode) {}
+
+    /**
+     * @param appId        接入标识
+     * @param name         应用名
+     * @param remark       备注（本系统创建的凭据带固定标记，用于重复接入时轮换而不是新建）
+     * @param source       凭据来源：DB / CONFIG
+     * @param ipPolicyMode IP 策略模式
+     */
+    public record AppBrief(String appId, String name, String remark, String source, String ipPolicyMode) {}
 
     /** 门户接口调用失败：code 用平台错误码（如 USR1003），message 直接面向管理员。 */
     public static class OnboardException extends RuntimeException {
