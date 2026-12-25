@@ -199,12 +199,14 @@ export const settingApi = {
 }
 
 // ---------- 智能助手：状态与常用对话 ----------
-// 接入凭据由运维在服务端配置（sys_faq_config / LITEERP_FAQ_*），前端不再调用 config 接口
+// 接入凭据由「注册接入」自动写入 sys_faq_config（加密入库），运维不再手工粘贴 appId/secret
 export const faqApi = {
   status: (channel) => request.get('/faq/status', { params: channel ? { channel } : {} }),
   phrases: () => request.get('/system/faq/phrases'),
   savePhrase: (data) => request.post('/system/faq/phrases', data),
-  removePhrase: (id) => request.delete(`/system/faq/phrases/${id}`)
+  removePhrase: (id) => request.delete(`/system/faq/phrases/${id}`),
+  onboardSms: (data) => request.post('/system/faq/onboard/sms', data),
+  onboard: (data) => request.post('/system/faq/onboard', data)
 }
 
 // ---------- 智能客服：敏感词（围栏与对外凭据改走接口，后台页面不再维护） ----------

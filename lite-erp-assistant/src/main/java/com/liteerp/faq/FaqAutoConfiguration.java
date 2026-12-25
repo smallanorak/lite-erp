@@ -32,6 +32,19 @@ public class FaqAutoConfiguration {
         return new FaqClient(objectMapper);
     }
 
+    /** 门户接口客户端：只在「注册接入」这一次请求里用，不持有长期会话。 */
+    @Bean
+    public FaqOnboardClient faqOnboardClient(ObjectMapper objectMapper) {
+        return new FaqOnboardClient(objectMapper);
+    }
+
+    @Bean
+    public FaqOnboardService faqOnboardService(FaqOnboardClient onboardClient,
+                                               FaqConfigService configService,
+                                               FaqClient faqClient) {
+        return new FaqOnboardService(onboardClient, configService, faqClient);
+    }
+
     @Bean
     public FaqGuard faqGuard(FaqGuardProperties properties, CsSensitiveWordService sensitiveWords) {
         // 词表 = 内置词（properties）+ 租户自定义词（数据库）；这里把数据库那一层接进来
