@@ -100,11 +100,60 @@
     </div>
 
     <div class="card" style="margin-top: 16px">
-      <h3 class="section-title">智能客服</h3>
+      <h3 class="section-title">智能助手接入</h3>
       <p class="muted" style="margin-top: 0">
-        常用对话与敏感词收进了「智能客服」页，入口在系统设置菜单里，
-        也可以直接 <a href="#/system/cs">打开智能客服</a>。FAQ 平台地址与凭据由运维在服务端配置。
+        用 FAQ 平台账号完成「注册 / 登录 → 申请凭据 → 写入本系统」，凭据加密入库，保存后即时生效。
+        常用对话与敏感词在 <a href="#/system/cs">智能客服</a> 页维护。
       </p>
+
+      <el-form :model="onboard" label-width="96px" :disabled="!can('sys:setting')">
+        <el-form-item label="平台地址">
+          <el-input v-model="onboard.baseUrl" placeholder="https://www.nohub.site/faq" />
+        </el-form-item>
+        <el-form-item label="接入方式">
+          <el-radio-group v-model="onboard.scene">
+            <el-radio-button value="REGISTER">注册新账号</el-radio-button>
+            <el-radio-button value="LOGIN">已有账号</el-radio-button>
+          </el-radio-group>
+        </el-form-item>
+        <el-form-item label="手机号">
+          <el-input v-model="onboard.phone" maxlength="11" placeholder="控制台账号手机号" style="max-width: 240px" />
+        </el-form-item>
+        <el-form-item v-if="onboard.scene === 'REGISTER'" label="租户名">
+          <el-input v-model="onboard.tenantName" maxlength="64" placeholder="开通的租户名称，如 LiteERP 生产" />
+        </el-form-item>
+        <el-form-item label="凭据名称">
+          <el-input v-model="onboard.appName" maxlength="64" placeholder="门户列表里用来区分，如 LiteERP 生产对接" />
+        </el-form-item>
+        <el-form-item label="验证码">
+          <div class="code-row">
+            <el-input v-model="onboard.smsCode" maxlength="6" placeholder="短信验证码" style="max-width: 160px" />
+            <el-button :loading="smsSending" @click="sendOnboardSms">发送验证码</el-button>
+            <span v-if="devCode" class="muted">联调验证码：{{ devCode }}</span>
+          </div>
+        </el-form-item>
+        <el-form-item>
+          <el-button type="primary" :loading="onboarding" @click="submitOnboard">注册并接入</el-button>
+          <span class="muted" style="margin-left: 12px">密钥只在本次响应出现，后端加密保存，页面不再回显明文</span>
+        </el-form-item>
+      </el-form>
+
+      <el-alert
+        v-if="onboardResult"
+        :type="onboardResult.ok ? (onboardResult.testOk ? 'success' : 'warning') : 'error'"
+        :closable="false"
+        show-icon
+        :title="onboardResultTitle"
+      >
+        <div v-if="onboardResult.ok" class="onboard-result">
+          <div>租户：{{ onboardResult.tenantName || '—' }}</div>
+          <div>appId：{{ onboardResult.appId }}</div>
+          <div>密钥：{{ onboardResult.appSecretMasked }}（已加密入库）</div>
+          <div>出口 IP：{{ onboardResult.clientIp }}</div>
+          <div>连通性：{{ onboardResult.testMessage }}</div>
+        </div>
+        <div v-else>{{ onboardResult.message }}</div>
+      </el-alert>
     </div>
 
     <el-dialog v-model="digestVisible" title="经营日报预览" width="640px">
@@ -119,7 +168,7 @@
 <script setup>
 import { onMounted, reactive, ref, computed } from 'vue'
 import { ElMessage } from 'element-plus'
-import { settingApi, systemApi } from '../../api'
+import { settingApi, systemApi, faqApi } from '../../api'
 import { useUserStore } from '../../stores/user'
 
 const userStore = useUserStore()
@@ -135,6 +184,85 @@ const testing = ref(false)
 const digestVisible = ref(false)
 const digestText = ref('')
 const latestBackup = ref(null)
+
+// 接入注册：默认指向与 ERP 同域下的 FAQ 平台子路径，本地开发回落到 8082
+const defaultFaqBase = (() => {
+  const host = window.location.host
+  if (host.includes('nohub.site')) {
+    return `${window.location.protocol}//${host}/faq`
+  }
+  return 'http://127.0.0.1:8082'
+})()
+
+const onboard = reactive({
+  baseUrl: defaultFaqBase,
+  scene: 'REGISTER',
+  phone: '',
+  tenantName: '',
+  appName: 'LiteERP 生产对接',
+  smsCode: ''
+})
+const smsSending = ref(false)
+const onboarding = ref(false)
+const devCode = ref('')
+const onboardResult = ref(null)
+
+const onboardResultTitle = computed(() => {
+  const r = onboardResult.value
+  if (!r) {
+    return ''
+  }
+  if (!r.ok) {
+    return `接入失败：${r.message || r.code || '未知原因'}`
+  }
+  return r.testOk ? '接入成功，智能客服已可远程问答' : '凭据已保存，但连通性测试未通过'
+})
+
+async function sendOnboardSms() {
+  if (!onboard.phone || !onboard.baseUrl) {
+    ElMessage.warning('先填平台地址和手机号')
+    return
+  }
+  smsSending.value = true
+  try {
+    const data = await faqApi.onboardSms({
+      baseUrl: onboard.baseUrl,
+      phone: onboard.phone,
+      scene: onboard.scene
+    })
+    devCode.value = data.devCode || ''
+    ElMessage.success(`验证码已发送，${data.ttlSeconds || 300} 秒内有效`)
+  } catch (e) {
+    devCode.value = ''
+    ElMessage.error('验证码发送失败：' + (e?.message || e))
+  } finally {
+    smsSending.value = false
+  }
+}
+
+async function submitOnboard() {
+  if (!onboard.phone || !onboard.smsCode) {
+    ElMessage.warning('手机号和验证码必须填')
+    return
+  }
+  onboarding.value = true
+  onboardResult.value = null
+  try {
+    const data = await faqApi.onboard({ ...onboard })
+    onboardResult.value = data
+    if (data.ok && data.testOk) {
+      ElMessage.success('接入完成，智能客服已切换到新凭据')
+    } else if (data.ok) {
+      ElMessage.warning('凭据已保存，但测试未通过：' + (data.testMessage || ''))
+    } else {
+      ElMessage.error('接入失败：' + (data.message || data.code || ''))
+    }
+  } catch (e) {
+    ElMessage.error('接入失败：' + (e?.message || e))
+  } finally {
+    onboarding.value = false
+  }
+}
 
 const latestBackupText = computed(() => {
   const info = latestBackup.value
@@ -248,5 +376,19 @@ async function downloadBackup() {
   margin-top: 12px;
   font-size: 13px;
   color: var(--lite-text-muted);
+}
+
+.code-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.onboard-result {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  line-height: 1.7;
 }
 </style>

@@ -76,7 +76,7 @@
 - **链路可查**：一次问答在 ERP 与 FAQ 两侧共用同一个 traceId，两边日志直接对照
 - **按平台方案对接**：`X-App-Id / X-Timestamp / X-Nonce / X-Signature` 四头 + HMAC-SHA256 六段签名，普通问答与反馈带 `Idempotency-Key`（重试复用同键，平台只算一次），流式按平台说明不带
 
-接入是可选的：`liteerp.faq.enabled=false` 时前端不显示入口、后端不起代理，单机部署不需要额外依赖。凭据由运维在服务端下发（`sys_faq_config` 或 `LITEERP_FAQ_*` 环境变量），后台不提供对接配置页；管理员日常只在「系统设置 → 智能客服」维护常用对话与敏感词。护栏词表支持环境变量覆盖（`LITEERP_FAQ_GUARD_*`），改词不用重新打包。详见 [docs/FAQ-INTEGRATION.md](docs/FAQ-INTEGRATION.md)。
+接入是可选的：库里 `sys_faq_config.enabled=false`（或全新环境兜底 `liteerp.faq.enabled=false`）时前端不显示入口、后端不发起远程请求，单机部署不需要额外依赖。**接入凭据走注册制**：管理员在「系统设置 → 智能助手接入」填 FAQ 平台地址 + 账号手机号 + 短信验证码，系统自动注册/登录、探测出口 IP、申请 appId/appSecret 并加密写入 `sys_faq_config`，保存后即时生效；运维仍可用 `LITEERP_FAQ_*` 环境变量兜底。常用对话与敏感词在「系统设置 → 智能客服」维护。护栏词表支持环境变量覆盖（`LITEERP_FAQ_GUARD_*`），改词不用重新打包。详见 [docs/FAQ-INTEGRATION.md](docs/FAQ-INTEGRATION.md)。
 
 ---
 

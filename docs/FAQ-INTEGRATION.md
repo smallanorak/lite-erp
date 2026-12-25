@@ -14,60 +14,74 @@ LiteERP 后端（FaqClient：HMAC-SHA256 签名 + 转发）
 FAQ Platform（检索 + 兜底 + 反馈）
 ```
 
-- AppSecret 只放在 LiteERP 后端，前端不接触密钥。
+- 接入改成**注册制**：在「系统设置 → 智能助手接入」用 FAQ 平台账号（手机号 + 短信验证码）注册/登录，系统自动申请 appId + appSecret 并加密写入 `sys_faq_config`；运维不再手工粘贴密钥。
+- AppSecret 只放在 LiteERP 后端，前端不接触密钥；接口只回掩码。
 - LiteERP 的 FAQ 接口挂在登录态下（需 Bearer Token），且不写审计日志。
-- FAQ Platform 侧通过 appId 绑定租户，签名头见下文。
+- FAQ Platform 侧通过 appId 绑定租户，签名头见下文；同一租户下的知识库由该账号在门户维护。
 
-## 2. 后端配置
+## 2. 接入注册（推荐路径）
 
-配置分两层，**运行时以数据库为准**：
+设置页「智能助手接入」一次提交，后端按顺序做五件事，任一步失败会明确告诉管理员停在哪一步：
 
-1. **数据库（首选，热生效）**：`sys_faq_config` 表，按租户一行。ERP 后台**不提供接入配置页**（智能客服页只维护常用对话与敏感词），这一行由运维写入；改完下一个请求即用新配置，**不需要重启**。AppSecret 落库前由 `FaqSecretCipher` 加密，接口只回掩码；读写走 `GET/PUT /api/system/faq/config`（需 `sys:setting`），`POST /api/system/faq/config/test` 可当场验证连通性，供运维脚本或接口调试用。
+| 步骤 | 调用的平台接口 | 失败常见原因 |
+| --- | --- | --- |
+| 1. 注册 / 登录控制台账号 | `POST /api/v1/console/auth/register`（或 `/login`），验证码先走 `/sms/send` | 手机号已注册（改用「已有账号」）、验证码过期 |
+| 2. 探测服务器出口 IP | `GET /api/v1/console/auth/client-ip` | 平台地址填错、网络不通 |
+| 3. 申请接入凭据 | `POST /api/v1/console/apps`，`ipRules` 自动填上一步的 CIDR | 租户凭据条数超限（默认 3 条）、平台未配置主密钥 |
+| 4. 加密落库 | 本系统 `PUT /api/system/faq/config` 等价写库 | 根密钥 `LITEERP_FAQ_SECRET_KEY` 变更导致旧密文解不开 |
+| 5. 连通性测试 | `POST /openapi/v1/qa/ask` 发一条探测问题 | 401 签名/凭据不一致、IP 白名单未放行 |
+
+接口与权限：
+
+| 接口 | 用途 |
+| --- | --- |
+| `POST /api/system/faq/onboard/sms` | 发验证码，`scene=REGISTER` 注册新账号、`LOGIN` 用已有账号 |
+| `POST /api/system/faq/onboard` | 注册/登录 → 申请凭据 → 落库 → 测试，返回 appId、掩码密钥、出口 IP 与测试结论 |
+
+两个接口都需要 `sys:setting`，并写审计日志。appSecret 明文只在申请响应里出现一次，进库前由 `FaqSecretCipher` 加密；页面只回掩码。
+
+## 3. 配置分层
+
+运行时**以数据库为准**：
+
+1. **数据库（首选，热生效）**：`sys_faq_config` 表，按租户一行。注册接入写入的就是这一行；改完下一个请求即生效，**不需要重启**。`GET/PUT /api/system/faq/config` 可读改，`POST /api/system/faq/config/test` 可当场验证连通性。
 2. **yml / 环境变量（兜底）**：仅当库里没有该租户的配置行时生效（全新部署、老环境升级）。
 
 | 配置 | 环境变量 | 默认值 | 说明 |
 | --- | --- | --- | --- |
 | `enabled` | `LITEERP_FAQ_ENABLED` | `true` | 兜底开关，仅在库中无配置行时生效 |
-| `base-url` | `LITEERP_FAQ_BASE_URL` | `http://localhost:8080` | FAQ Platform 地址 |
-| `app-id` | `LITEERP_FAQ_APP_ID` | `demo-app` | 接入应用标识 |
-| `app-secret` | `LITEERP_FAQ_APP_SECRET` | `demo-secret-please-change` | 签名密钥（生产必须覆盖） |
+| `base-url` | `LITEERP_FAQ_BASE_URL` | 空 | FAQ Platform 服务根，线上写 `https://www.nohub.site/faq` |
+| `app-id` | `LITEERP_FAQ_APP_ID` | 空 | 接入应用标识，来自注册接入或门户申请 |
+| `app-secret` | `LITEERP_FAQ_APP_SECRET` | 空 | 签名密钥（生产必须覆盖） |
 | `secret-key` | `LITEERP_FAQ_SECRET_KEY` | 由 JWT secret 派生 | AppSecret 落库加密的根密钥，开始写密文后必须固定 |
 | `title` | `LITEERP_FAQ_TITLE` | `智能助手` | 悬浮栏标题 |
 | `greeting` | `LITEERP_FAQ_GREETING` | — | 欢迎语 |
 | `timeout-ms` | `LITEERP_FAQ_TIMEOUT_MS` | `8000` | 单次请求超时 |
 | `max-attempts` | `LITEERP_FAQ_MAX_ATTEMPTS` | `2` | 普通问答重试次数 |
 
-### 2.1 线上接通四步（推荐）
-
-1. 用管理员登录 LiteERP，拿到 Bearer Token（或直接用运维脚本调接口）：`POST /api/auth/login`。
-2. 服务地址填 FAQ Platform 的服务根：`http://www.nohub.site/faq`
-   （**不带尾部斜杠，不要写到 `admin.html`**——那是管理端页面，不是 API 根）。
-3. `PUT /api/system/faq/config` 提交 `baseUrl` / `appId` / `appSecret`（appId / appSecret 取自 FAQ Platform 管理端 `http://www.nohub.site/faq/admin.html`）。
-4. `POST /api/system/faq/config/test`：返回 `ok=true` 与耗时即通；401 说明凭据对不上；`ConnectException` 说明地址填错或不可达。
-
-保存后立即生效，无需重启。`GET /api/faq/status` 里 `source=DB`、`remoteReady=true` 表示走的是库里这套配置。
-
-### 2.2 排障：问答不通时看什么
+### 3.1 排障：问答不通时看什么
 
 | 现象 | 首先查 |
 | --- | --- |
-| 点开只有本地话术，没有流式回答 | `source` 是否为 `NONE`（库中无配置且 yml 缺凭据） |
+| 点开只有本地话术，没有远程回答 | `GET /api/faq/status` 的 `source` 是否为 `NONE`（库中无配置且 yml 缺凭据） |
 | 提示「智能助手服务暂时不可用」 | 启动日志里是否出现「兜底地址仍指向本机」的 WARN |
-| 「测试连接」返回 401 | appId / appSecret 与 FAQ Platform 管理端不一致 |
-| 请求超时 | `base-url` 是否可达（`curl <base-url>/actuator/health`） |
+| 注册接入停在第 3 步 | 租户凭据是否已达上限（门户「接入管理」里删掉不用的） |
+| 注册接入停在第 5 步、报 `AUTH401` | 服务端时钟偏差超过 300 秒，或密钥未落库成功 |
+| 注册接入停在第 5 步、报 `TENANT403` | 租户被停用或过期，找平台方 |
+| 请求超时 | `base-url` 是否可达（直接 curl 一个开放接口看是否 401 而不是超时） |
 
-### 2.3 环境变量兜底示例
+### 3.2 环境变量兜底示例
 
-FAQ Platform 通常与 LiteERP 部署在同一域名下的子路径（例如 `http://www.nohub.site/faq/`），此时 `base-url` 写 FAQ Platform 的服务根（**不含尾部斜杠**，也不要写到 `admin.html`）：
+FAQ Platform 与 LiteERP 通常同域不同子路径（线上是 `https://www.nohub.site/faq`）。手工兜底时：
 
 ```bash
 LITEERP_FAQ_ENABLED=true
-LITEERP_FAQ_BASE_URL=http://www.nohub.site/faq
-LITEERP_FAQ_APP_ID=<FAQ Platform 管理端签发的 appId>
-LITEERP_FAQ_APP_SECRET=<对应的 appSecret>
+LITEERP_FAQ_BASE_URL=https://www.nohub.site/faq
+LITEERP_FAQ_APP_ID=<门户「接入管理」里申请的 appId>
+LITEERP_FAQ_APP_SECRET=<对应的 appSecret，只出现一次>
 ```
 
-`app-id` / `app-secret` 必须在 FAQ Platform 管理端（`/faq/admin.html`）签发并保持一致。仓库里的默认值 `demo-app / demo-secret-please-change` 仅用于本地联调，线上不生效。
+`base-url` **不带尾部斜杠**，也不要写到 `admin.html` / `console/`——那是页面，不是 API 根。仓库里 `deploy/docker-compose.yml` 的 `demo-app / demo-secret-please-change` 只用于本地联调，线上不生效。
 
 代理接口：
 

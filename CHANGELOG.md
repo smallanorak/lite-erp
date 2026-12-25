@@ -9,6 +9,18 @@
 
 ---
 
+## [v1.10.0] - 2026-12-25
+
+### 新增
+
+- 智能助手接入改为**注册制**：系统设置页填 FAQ 平台地址 + 账号手机号 + 短信验证码，「注册并接入」一次完成控制台注册/登录、出口 IP 探测、appId/appSecret 申请、加密落库与连通性测试；失败时明确停在哪一步（账号已注册、凭据条数超限、IP 未放行等）。
+- 新增 `POST /api/system/faq/onboard/sms`、`POST /api/system/faq/onboard`（权限 `sys:setting`，写审计日志）；appSecret 明文只在申请响应出现一次，页面只回掩码。
+- 对接 FAQ Platform 0.6.1 新增的公开接口 `GET /api/v1/console/auth/client-ip`，申请凭据时自动带上服务器出口 CIDR，不再依赖手填白名单。
+
+### 变更
+
+- `docs/FAQ-INTEGRATION.md` 重写接入章节：注册制流程、平台接口对照、失败定位表；线上服务地址统一为 `https://www.nohub.site/faq`，去掉「凭据取自 admin.html」的过期说法。
+
 ## [v1.9.3] - 2026-12-13
 
 ### 修复
