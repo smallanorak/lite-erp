@@ -72,3 +72,5 @@ erp-run.err
 /.selftest/
 # ui-smoke 每次跑都会覆写的现场截图，只是回归留证，不进版本库
 /scripts/ui-smoke/*.png
+# 推广运营台账：只存本地私有目录，不入库
+docs/promo/
