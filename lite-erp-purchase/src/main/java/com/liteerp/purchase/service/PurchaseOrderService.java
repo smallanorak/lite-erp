@@ -268,6 +268,10 @@ public class PurchaseOrderService {
         if (DocStatus.CANCELLED.name().equals(order.getStatus())) {
             return;
         }
+        // 已关闭说明收货流程已终结（收满自动关闭或人工提前关闭），再作废会让入库/应付口径和单据状态脱节
+        if (DocStatus.CLOSED.name().equals(order.getStatus())) {
+            throw BizException.of(ErrorCode.PUR_ORDER_STATUS_INVALID, "订单已关闭，不能作废");
+        }
         Long receipts = receiptMapper.selectCount(new QueryWrapper<PurReceipt>()
                 .eq("order_id", id).eq("status", DocStatus.CONFIRMED.name()));
         if (receipts != null && receipts > 0) {
