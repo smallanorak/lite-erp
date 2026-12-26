@@ -282,6 +282,8 @@ python3 scripts/smoke_test.py                   # end-to-end over HTTP
 
 UI changes are tested locally before shipping: after `npm run build`, run the desktop, full-site, mobile and narrow-screen checks under [scripts/ui-smoke/README.md](scripts/ui-smoke/README.md). They verify the DOM and horizontal overflow after real clicks, not just "the build passed".
 
+Backend JUnit covers cost carry-over, over-issue, shelf-life projection, unit conversion, cross-tenant isolation, concurrent deduction, the approval engine and assistant guardrails. The latest remote run against the demo site is published as [sanity report 2026-12-26](docs/自测报告-2026-12-26.xlsx): 139 cases, 78 passed, 0 failed, 61 blocked (all demo-environment limits, each with its reason).
+
 ---
 
 ## Support and contact

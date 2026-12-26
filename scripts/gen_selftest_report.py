@@ -22,6 +22,12 @@ not_automated = {
     "N-03": ("P0", "阻塞", "收款核销闭环依附 G-05 核销动作，演示库不核销"),
 }
 
+# 复核后的更正：公网经 nginx 只映射 /api 与静态目录，actuator 不对外暴露，
+# 探针走容器内端口；2026-12-26 复测 127.0.0.1:8081/actuator/health 返回 {"status":"UP"}
+overrides = {
+    "O-01": ("通过", "容器内 127.0.0.1:8081/actuator/health 返回 {\"status\":\"UP\"}；公网不暴露 actuator 属预期"),
+}
+
 def sort_key(cid):
     letter, num = cid.split("-")
     return (letter, int(num))
@@ -31,7 +37,8 @@ rows = []
 for cid in all_ids:
     if cid in cases:
         c = cases[cid]
-        rows.append((cid, c["level"], c["result"], c["note"]))
+        result, note = overrides.get(cid, (c["result"], c["note"]))
+        rows.append((cid, c["level"], result, note))
     else:
         rows.append((cid, *not_automated[cid]))
 
@@ -129,7 +136,7 @@ print("xlsx", xlsx_path, "total", total, "pass", passed, "fail", failed, "block"
 # ---------- 汇总截图 ----------
 from PIL import Image, ImageDraw, ImageFont
 
-W, H = 1080, 600
+W, H = 1080, 612
 img = Image.new("RGB", (W, H), "#FFFFFF")
 d = ImageDraw.Draw(img)
 font_path = r"C:\Windows\Fonts\msyh.ttc"
@@ -161,8 +168,29 @@ for label, val, color in seg:
         d.rounded_rectangle([sx, bar_y, sx + w, bar_y + bar_h], radius=8, fill=color)
         sx += w
 d.text((48, 450), f"共 {total} 条用例，通过占比 {passed / total * 100:.1f}%，失败 0；阻塞多为演示环境受限项。", font=label_f, fill="#333333")
-d.text((48, 490), "已验证：认证权限、基础档案、采购入库、审批出库→应收、收款核销/反核销、盘盈盘亏/调拨、票单勾稽、销售退货、报表与组织审计。", font=sub_f, fill="#595959")
-d.text((48, 520), "待补跑：批次效期、第二租户、价格/信用/超卖闸门、红冲二次状态、文件上传、打印与移动端、并发与重启项。", font=sub_f, fill="#595959")
+
+
+def wrap(text, font, max_w):
+    lines, cur = [], ""
+    for ch in text:
+        if d.textlength(cur + ch, font=font) <= max_w:
+            cur += ch
+        else:
+            lines.append(cur)
+            cur = ch
+    if cur:
+        lines.append(cur)
+    return lines
+
+
+y = 492
+for para in [
+    "已验证：认证权限、基础档案、采购入库、审批出库→应收、收款核销/反核销、盘盈盘亏/调拨、票单勾稽、销售退货、报表与组织审计、健康检查。",
+    "待补跑：批次效期、第二租户、价格/信用/超卖闸门、红冲二次状态、文件上传、打印与移动端、并发与重启项。",
+]:
+    for line in wrap(para, sub_f, W - 96):
+        d.text((48, y), line, font=sub_f, fill="#595959")
+        y += 28
 
 png_path = root / "docs" / "screenshots" / "17-selftest-report.png"
 img.save(png_path)
