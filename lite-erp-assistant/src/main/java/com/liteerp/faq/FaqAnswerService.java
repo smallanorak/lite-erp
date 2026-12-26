@@ -5,6 +5,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
+import java.util.Optional;
+
 /**
  * 问答决策：先尽量在本地答，实在不行才发远程。
  *
@@ -52,6 +54,18 @@ public class FaqAnswerService {
     /** 输入侧护栏：调用方先过这一关，被拒绝的问题不会进入决策。 */
     public FaqGuard.GuardResult checkInput(String question) {
         return guard.checkQuestion(question);
+    }
+
+    /**
+     * 本地话术预检：命中内置或租户自定义话术时，调用方可直接作答，
+     * 不必再被护栏的"短问题/非业务"规则误拦。敏感词拦截仍在护栏侧，优先级最高。
+     */
+    public Optional<FaqLocalPhraseService.LocalMatch> matchLocal(String question, String channel) {
+        FaqConfig config = configService.effective(tenantId());
+        if (!config.localPhraseEnabled()) {
+            return Optional.empty();
+        }
+        return phraseService.match(question, channel);
     }
 
     /** 输入侧护栏，带通道：租户可以按通道收紧词表。 */

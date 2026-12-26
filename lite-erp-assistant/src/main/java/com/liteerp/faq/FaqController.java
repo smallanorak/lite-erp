@@ -19,6 +19,7 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -137,6 +138,23 @@ public class FaqController {
         }
 
         FaqGuard.GuardResult input = guard.checkQuestion(request.question(), channel);
+        // 敏感词优先级最高：即便是话术覆盖的问法，违规内容也不能由话术放出去
+        if (input.verdict() == FaqGuard.Verdict.SENSITIVE) {
+            log.info("[faq] 问题被护栏拦截 verdict={} 摘要={}", input.verdict(), snippet(request.question()));
+            return Result.ok(rejected(input));
+        }
+
+        // 本地话术优先：身份、问候和高频基础问题直接作答，不再被"短问题/非业务"规则误拦
+        Optional<FaqLocalPhraseService.LocalMatch> localMatch =
+                answerService.matchLocal(request.question(), channel);
+        if (localMatch.isPresent()) {
+            log.info("[faq] 本地话术命中 title={} 摘要={}", localMatch.get().title(),
+                    snippet(request.question()));
+            FaqAskResult local = new FaqAskResult("LOCAL", localMatch.get().answer(), currentTraceId(), 0, null);
+            return Result.ok(localChecked(local, channel));
+        }
+
+        // 话术未覆盖的问题，再按护栏的非业务/短问题规则拒绝
         if (!input.allowed()) {
             // 被词拦下不扣次数：拦住的是内容，不该算用户用掉一次咨询
             log.info("[faq] 问题被护栏拦截 verdict={} 摘要={}", input.verdict(), snippet(request.question()));
@@ -190,9 +208,27 @@ public class FaqController {
         }
 
         FaqGuard.GuardResult input = guard.checkQuestion(request.question(), channel);
-        if (!input.allowed()) {
+        if (input.verdict() == FaqGuard.Verdict.SENSITIVE) {
             // 拦截的问题不发起上游请求，直接按 SSE 协议合成一轮问答，
             // 前端事件处理逻辑（delta 追加、done 取 traceId）不用改。
+            log.info("[faq] 流式问题被护栏拦截 verdict={} 摘要={}", input.verdict(), snippet(request.question()));
+            streamExecutor.execute(TraceContext.wrap(() -> sendSynthetic(emitter, input.reply(), "FALLBACK", null)));
+            return emitter;
+        }
+
+        Optional<FaqLocalPhraseService.LocalMatch> localMatch =
+                answerService.matchLocal(request.question(), channel);
+        if (localMatch.isPresent()) {
+            log.info("[faq] 流式本地话术命中 title={} 摘要={}", localMatch.get().title(),
+                    snippet(request.question()));
+            FaqAskResult local = new FaqAskResult("LOCAL", localMatch.get().answer(), currentTraceId(), 0, null);
+            FaqAskResult checked = localChecked(local, channel);
+            streamExecutor.execute(TraceContext.wrap(
+                    () -> sendSynthetic(emitter, checked.answer(), checked.source(), checked.traceId())));
+            return emitter;
+        }
+
+        if (!input.allowed()) {
             log.info("[faq] 流式问题被护栏拦截 verdict={} 摘要={}", input.verdict(), snippet(request.question()));
             streamExecutor.execute(TraceContext.wrap(() -> sendSynthetic(emitter, input.reply(), "FALLBACK", null)));
             return emitter;

@@ -40,7 +40,22 @@ class FaqLocalPhraseTest {
     @Test
     void 无关问题不命中_留给远程或降级() {
         assertFalse(FaqLocalPhraseService.matchIn(List.of(), "帮我写一首关于春天的诗").isPresent());
-        assertFalse(FaqLocalPhraseService.matchIn(List.of(), "你好").isPresent());
+    }
+
+    @Test
+    void 问候语命中寒暄话术() {
+        var match = FaqLocalPhraseService.matchIn(List.of(), "你好");
+        assertTrue(match.isPresent());
+        assertEquals("问候寒暄", match.get().title());
+        assertTrue(match.get().answer().contains("智能助手"));
+    }
+
+    @Test
+    void 身份问题命中助手身份话术() {
+        var match = FaqLocalPhraseService.matchIn(List.of(), "你是谁");
+        assertTrue(match.isPresent());
+        assertEquals("助手身份", match.get().title());
+        assertTrue(match.get().answer().contains("内置的智能助手"));
     }
 
     @Test
