@@ -260,6 +260,10 @@ curl -s http://localhost:8080/actuator/health   # {"status":"UP"}
 | --- | --- |
 | ![系统设置](docs/screenshots/12-backup.png) | ![登录](docs/screenshots/01-login.png) |
 
+| 智能客服 · 常用对话（本地话术优先） | 智能客服 · 敏感词（命中即拦） |
+| --- | --- |
+| ![常用对话](docs/screenshots/18-faq-phrases.png) | ![敏感词](docs/screenshots/19-faq-words.png) |
+
 移动端查询与扫码收货（手机视口，窄于 768px 打开后台链接自动进入）：
 
 <img src="docs/screenshots/08-mobile.png" width="330" alt="移动端">
