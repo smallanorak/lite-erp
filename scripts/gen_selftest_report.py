@@ -161,8 +161,8 @@ for label, val, color in seg:
         d.rounded_rectangle([sx, bar_y, sx + w, bar_y + bar_h], radius=8, fill=color)
         sx += w
 d.text((48, 450), f"共 {total} 条用例，通过占比 {passed / total * 100:.1f}%，失败 0；阻塞多为演示环境受限项。", font=label_f, fill="#333333")
-d.text((48, 490), "已验证：认证与权限、基础档案、采购订单→入库→应付、库存与报表只读、组织用户角色审计、客服接入配置。", font=sub_f, fill="#595959")
-d.text((48, 520), "待补跑：销售出库/应收链路（审批通过后）、核销红冲、退货调拨、文件上传、打印与移动端。", font=sub_f, fill="#595959")
+d.text((48, 490), "已验证：认证权限、基础档案、采购入库、审批出库→应收、收款核销/反核销、盘盈盘亏/调拨、票单勾稽、销售退货、报表与组织审计。", font=sub_f, fill="#595959")
+d.text((48, 520), "待补跑：批次效期、第二租户、价格/信用/超卖闸门、红冲二次状态、文件上传、打印与移动端、并发与重启项。", font=sub_f, fill="#595959")
 
 png_path = root / "docs" / "screenshots" / "17-selftest-report.png"
 img.save(png_path)

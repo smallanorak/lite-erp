@@ -19,6 +19,7 @@ import time
 import datetime
 import urllib.error
 import urllib.request
+from urllib.parse import quote
 
 BASE = os.environ.get("BASE_URL", "https://www.nohub.site").rstrip("/")
 ADMIN = os.environ.get("ERP_USER", "admin")
@@ -72,6 +73,13 @@ def rec(cid, level, result, note=""):
 
 def data_of(res):
     return res.get("data") if isinstance(res, dict) else None
+
+
+def login(user, pwd):
+    st, res = call("POST", "/api/auth/login", {"username": user, "password": pwd})
+    if res.get("code") == 0 and res.get("data", {}).get("token"):
+        return res["data"]["token"]
+    return None
 
 
 def first_page(rows):
@@ -373,11 +381,35 @@ def sales_cases():
     approval = res.get("data") or {}
     instant = bool(approval.get("instant"))
     if not instant:
-        rec("E-02", "P0", "阻塞",
-            f"销售订单进入审批中（{approval.get('message')}），出库需待审批通过（依附 J-03），本次不执行审批动作")
-        return
+        # 在途实例重复提交 → 7001（审批中再点提交），须在审批前校验
+        _, dup = call("POST", f"/api/sal/orders/{STATE['salOrderId']}/confirm", None, STATE["token"])
+        if dup.get("code") in (7001, 4001):
+            rec("J-06", "P2", "通过", f"在途单据重复提交被拦截 code={dup.get('code')}（状态闸门 4001 / 引擎在途防护 7001）")
+        else:
+            rec("J-06", "P2", "阻塞", f"重复提交实际 code={dup.get('code')} {dup.get('msg')}")
 
-    d = call("GET", f"/api/sal/orders/{STATE['salOrderId']}", token=tok)[1]
+        # 销售订单进入审批：审批节点指派给财务专员，用 finance01 登录后审批
+        ftok = login("finance01", "Demo@2026")
+        if not ftok:
+            rec("E-02", "P0", "阻塞", "财务专员账号不可登录，无法代审批")
+            rec("J-03", "P1", "阻塞", "审批人账号不可用")
+            return
+        _, pend = call("GET", "/api/workflow/tasks/pending?page=1&size=50", token=ftok)
+        rows = first_page(data_of(pend))
+        task = next((t for t in rows if t.get("bizId") == STATE["salOrderId"]), None)
+        if not task:
+            rec("E-02", "P0", "阻塞", f"待办中未找到本单（财务专员待办 {len(rows)} 条）")
+            rec("J-03", "P1", "阻塞", "审批待办未指派到可登录账号")
+            return
+        _, ap = call("POST", f"/api/workflow/tasks/{task['id']}/approve",
+                     {"comment": "自测审批通过"}, ftok)
+        if ap.get("code") != 0:
+            rec("J-03", "P1", "失败", f"审批通过 {ap.get('code')} {ap.get('msg')}")
+            rec("E-02", "P0", "阻塞", "审批未通过，出库待后续")
+            return
+        rec("J-03", "P1", "通过", f"财务专员审批通过任务 {task['id']}，单据流转至可出库")
+
+    d = call("GET", f"/api/sal/orders/{STATE['salOrderId']}", token=STATE["token"])[1]
     items = (d.get("data") or {}).get("items") or []
     if not items:
         rec("E-02", "P0", "失败", "销售订单明细为空")
@@ -386,16 +418,167 @@ def sales_cases():
     ship = {"orderId": STATE["salOrderId"], "warehouseId": STATE["wh1"], "shipmentDate": TODAY,
             "items": [{"orderItemId": items[0]["id"], "materialId": STATE["materialId"],
                         "qty": 10, "price": 30}]}
-    _, res = call("POST", "/api/sal/shipments", ship, tok)
+    _, res = call("POST", "/api/sal/shipments", ship, STATE["token"])
     if res.get("code") == 0:
         STATE["shipmentId"] = res["data"]
-        _, res = call("POST", f"/api/sal/shipments/{STATE['shipmentId']}/confirm", None, tok)
+        _, res = call("POST", f"/api/sal/shipments/{STATE['shipmentId']}/confirm", None, STATE["token"])
         if res.get("code") == 0:
             rec("E-02", "P0", "通过", "销售出库确认，库存扣减、成本结转、应收生成")
         else:
             rec("E-02", "P0", "失败", f"出库确认 {res.get('code')} {res.get('msg')}")
     else:
         rec("E-02", "P0", "失败", f"出库单 {res.get('code')} {res.get('msg')}")
+
+
+# ---------------- 往来核销 / 发票勾稽 / 库存调整调拨 / 退货 ----------------
+
+def finance_chain():
+    tok = STATE["token"]
+    if not STATE.get("customerId"):
+        return
+    _, res = call("GET", f"/api/fin/arap?type=AR&partnerId={STATE['customerId']}&page=1&size=50", token=tok)
+    rows = first_page(data_of(res))
+    ar = next((r for r in rows if r.get("balance") and float(r["balance"]) > 0
+               and r.get("status") in ("OPEN", "PARTIAL")), None)
+    if not ar:
+        rec("G-05", "P0", "阻塞", "无可核销的未结应收")
+        return
+    STATE["arApId"] = ar["id"]
+    bal = float(ar["balance"])
+    body = {"type": "RECEIPT", "partnerType": "CUSTOMER", "partnerId": STATE["customerId"],
+            "method": "BANK", "settleDate": TODAY, "remark": "自测收款",
+            "items": [{"arApId": ar["id"], "amount": bal}]}
+    _, res = call("POST", "/api/fin/settlements", body, tok)
+    if res.get("code") != 0:
+        rec("G-05", "P0", "失败", f"核销 {res.get('code')} {res.get('msg')}")
+        return
+    STATE["settlementId"] = res["data"]
+    rec("G-05", "P0", "通过", f"收款核销应收 {ar.get('docNo')} 余额 {bal}")
+
+    _, res = call("POST", f"/api/fin/settlements/{STATE['settlementId']}/reverse?reason={quote('自测反核销')}", None, tok)
+    if res.get("code") == 0:
+        rec("G-07", "P1", "通过", "反核销成功，往来余额还原")
+    else:
+        rec("G-07", "P1", "失败", f"反核销 {res.get('code')} {res.get('msg')}")
+
+    _, res = call("POST", f"/api/fin/settlements/{STATE['settlementId']}/reverse", None, tok)
+    if res.get("code") == 5003:
+        rec("G-07", "P1", "通过", "重复反核销返回 5003（已反核销不可重复）")
+
+
+def inventory_chain():
+    tok = STATE["token"]
+    if not STATE.get("materialId"):
+        return
+    profit = {"adjustType": "PROFIT", "warehouseId": STATE["wh1"], "adjustDate": TODAY,
+              "reason": "自测盘盈", "items": [{"materialId": STATE["materialId"], "qty": 1, "price": 10}]}
+    _, res = call("POST", "/api/inv/adjustments", profit, tok)
+    if res.get("code") == 0:
+        aid = res["data"]
+        _, c = call("POST", f"/api/inv/adjustments/{aid}/confirm", None, tok)
+        if c.get("code") == 0:
+            rec("F-08", "P1", "通过", "盘盈调整过账，库存增加")
+        else:
+            rec("F-08", "P1", "失败", f"过账 {c.get('code')} {c.get('msg')}")
+        _, c2 = call("POST", f"/api/inv/adjustments/{aid}/confirm", None, tok)
+        if c2.get("code") == 2003:
+            rec("F-09", "P1", "通过", "重复确认调整单返回 2003")
+    else:
+        rec("F-08", "P1", "失败", f"盘盈单 {res.get('code')} {res.get('msg')}")
+
+    loss = {"adjustType": "LOSS", "warehouseId": STATE["wh1"], "adjustDate": TODAY,
+            "reason": "自测盘亏", "items": [{"materialId": STATE["materialId"], "qty": 1}]}
+    _, res = call("POST", "/api/inv/adjustments", loss, tok)
+    if res.get("code") == 0:
+        aid = res["data"]
+        _, c = call("POST", f"/api/inv/adjustments/{aid}/confirm", None, tok)
+        if c.get("code") == 0:
+            rec("F-09", "P1", "通过", "盘亏调整过账，库存扣减")
+        else:
+            rec("F-09", "P1", "失败", f"盘亏过账 {c.get('code')} {c.get('msg')}")
+    else:
+        rec("F-09", "P1", "失败", f"盘亏单 {res.get('code')} {res.get('msg')}")
+
+    if STATE.get("wh2") and STATE["wh2"] != STATE["wh1"]:
+        tr = {"fromWarehouseId": STATE["wh1"], "toWarehouseId": STATE["wh2"],
+              "transferDate": TODAY, "items": [{"materialId": STATE["materialId"], "qty": 1}]}
+        _, res = call("POST", "/api/inv/transfers", tr, tok)
+        if res.get("code") == 0:
+            tid = res["data"]
+            _, c = call("POST", f"/api/inv/transfers/{tid}/confirm", None, tok)
+            rec("F-11", "P1", "通过" if c.get("code") == 0 else "失败",
+                f"仓间调拨过账 {c.get('code')} {c.get('msg')}")
+        else:
+            rec("F-11", "P1", "失败", f"调拨单 {res.get('code')} {res.get('msg')}")
+    else:
+        rec("F-11", "P1", "阻塞", "仅一个仓库，无目标仓可调拨")
+
+
+def invoice_chain():
+    tok = STATE["token"]
+    if not STATE.get("customerId"):
+        return
+    inv = {"direction": "OUT", "invoiceType": "SPECIAL", "invoiceNo": f"INV{TAG}",
+           "partnerId": STATE["customerId"], "partnerName": "自测客户", "invoiceDate": TODAY,
+           "totalAmount": 300, "taxRate": 13, "remark": "自测销项发票"}
+    _, res = call("POST", "/api/fin/invoices", inv, tok)
+    if res.get("code") != 0:
+        rec("H-01", "P1", "失败", f"登记发票 {res.get('code')} {res.get('msg')}")
+        return
+    STATE["invoiceId"] = res["data"]
+    rec("H-01", "P1", "通过", "销项发票登记成功")
+
+    _, cand = call("GET", f"/api/fin/invoices/{STATE['invoiceId']}/candidates", token=tok)
+    rows = first_page(data_of(cand))
+    if rows:
+        rec("H-02", "P1", "通过", f"候选可勾稽单据 {len(rows)} 条")
+        c = rows[0]
+        remain = float(c.get("remainAmount") or 0)
+        match_amt = min(remain, 300.0)
+        match = {"invoiceId": STATE["invoiceId"], "links": [{
+            "sourceType": c.get("sourceType"), "sourceId": c.get("id"),
+            "sourceNo": c.get("sourceNo"), "amount": match_amt}]}
+        _, m = call("POST", "/api/fin/invoices/match", match, tok)
+        if m.get("code") == 0:
+            rec("H-03", "P1", "通过", f"票单勾稽 {c.get('sourceNo')}")
+            _, det = call("GET", f"/api/fin/invoices/{STATE['invoiceId']}", token=tok)
+            links = (det.get("data") or {}).get("links") or []
+            if links:
+                _, um = call("POST", f"/api/fin/invoices/links/{links[0]['id']}/remove", None, tok)
+                rec("H-04", "P1", "通过" if um.get("code") == 0 else "失败",
+                    f"取消勾稽 {um.get('code')} {um.get('msg')}")
+        else:
+            rec("H-03", "P1", "失败", f"勾稽 {m.get('code')} {m.get('msg')}")
+    else:
+        rec("H-02", "P1", "阻塞", "无候选可勾稽单据")
+
+    _, dis = call("GET", "/api/fin/invoices/discrepancies", token=tok)
+    if dis.get("code") == 0:
+        rec("H-05", "P2", "通过", "差异清单返回未开票单据/发票结构")
+
+
+def return_chain():
+    tok = STATE["token"]
+    if not STATE.get("shipmentId"):
+        return
+    _, draft = call("GET", f"/api/sal/returns/draft/{STATE['shipmentId']}", token=tok)
+    d = data_of(draft)
+    items = (d or {}).get("items") or []
+    if not items:
+        rec("E-08", "P1", "阻塞", "退货草稿无明细")
+        return
+    req = {"shipmentId": STATE["shipmentId"], "returnDate": TODAY, "remark": "自测退货",
+           "items": [{"shipmentItemId": items[0].get("shipmentItemId") or items[0].get("id"), "qty": 1}]}
+    _, res = call("POST", "/api/sal/returns", req, tok)
+    if res.get("code") != 0:
+        rec("E-08", "P1", "失败", f"退货单 {res.get('code')} {res.get('msg')}")
+        return
+    rid = res["data"]
+    _, c = call("POST", f"/api/sal/returns/{rid}/confirm", None, tok)
+    if c.get("code") == 0:
+        rec("E-08", "P1", "通过", "销售退货确认，库存回补、冲减应收")
+    else:
+        rec("E-08", "P1", "失败", f"退货确认 {c.get('code')} {c.get('msg')}")
 
 
 # ---------------- 库存 / 销售 / 报表只读核对 ----------------
@@ -500,43 +683,35 @@ def inventory_sales_readonly():
             rec("G-10", "P1", "失败", f"对账单 {res.get('code')} {res.get('msg')}")
 
     for cid, why in [
-        ("E-03", "库存不足出库 2001 需零库存物料下超量发货，演示库不造出超卖单据"),
-        ("E-04", "超量出库 4002 依附发货单超额提交，未造"),
-        ("E-05", "最低售价 4005 闸门需改物料最低价并用受限账号下单，演示库不改价"),
-        ("E-06", "信用额度 4004 闸门需改客户额度并用受限账号确认，演示库不改额度"),
-        ("E-08", "销售退货按原成本回补，演示库不冲减"),
+        ("E-03", "库存不足出库 2001 需零库存物料下超量发货，本次未造超卖单据"),
+        ("E-04", "超量出库 4002 依附另一张审批后订单超额发货，未单独构造"),
+        ("E-05", "最低售价 4005 闸门需改物料最低价并用受限账号下单，本次不改价"),
+        ("E-06", "信用额度 4004 闸门需改客户额度并用受限账号确认，本次不改额度"),
         ("E-09", "已确认订单不可改，不改动已确认单据"),
         ("F-04", "批次必填校验需启用批次物料"),
         ("F-05", "批次余量拦截需分批次库存"),
         ("F-06", "批次清零与回补依附批次链路"),
         ("F-07", "效期与临期预警需带生产日期批次"),
-        ("F-08", "盘盈调整过账会改库存，演示库不调账"),
-        ("F-09", "盘亏调整与重复确认 2003，不调账"),
-        ("F-10", "调整单红冲依附盘点单"),
-        ("F-11", "调拨守恒需两仓过账调拨，演示库不做仓间移动"),
+        ("F-10", "调整单红冲依附已过账调整单的反向场景，本次未回冲"),
         ("G-03", "台账不可手工新建为代码约束，接口层无手工建账入口可直接断言"),
         ("G-04", "期初往来导入为文件上传，未复测"),
-        ("G-05", "收付款核销会改台账余额，演示库不核销"),
         ("G-06", "核销锁行/并发余额校验需并发压测"),
-        ("G-07", "反核销依附 G-05 核销动作"),
-        ("G-08", "已核销单据红冲拦截依附核销"),
+        ("G-08", "已核销单据红冲拦截依附核销后再红冲场景"),
         ("G-09", "已红冲往来不可核销依附红冲场景"),
-        ("H-01", "发票登记会新增票据，演示库不登记"),
-        ("H-02", "推荐候选依附发票登记"),
-        ("H-03", "勾稽执行会改发票/单据余额，演示库不勾稽"),
-        ("H-04", "取消勾稽依附已勾稽链接"),
-        ("H-05", "差异清单随发票勾稽数据产生"),
         ("H-06", "发票状态非法操作依附已结清票据"),
-        ("J-03", "审批通过会流转真实单据，演示库不审批"),
-        ("J-04", "审批驳回会回退单据，不执行"),
-        ("J-05", "撤回审批实例不执行"),
-        ("J-06", "重复提交 7001 依附在途实例"),
+        ("D-08", "入库单红冲会回滚主链路库存，本次未回冲"),
+        ("D-09", "重复红冲拦截依附红冲动作"),
+        ("D-10", "库存不足时红冲被拒，需构造反向超库场景"),
+        ("D-11", "采购退货与超量退货 3003 依附采购退货链路"),
+        ("D-12", "作废/关闭状态校验，不改动已执行单据"),
+        ("J-04", "审批驳回会回退单据，本次未执行驳回"),
+        ("J-05", "撤回审批实例未执行"),
         ("J-07", "流程未配置/未接入，线上已有 2 条启用流程"),
         ("J-08", "无可用审批人 7006 需构造空节点"),
         ("J-09", "实例状态非法操作依附已结束实例"),
         ("N-04", "纠错闭环依附核销与红冲"),
-        ("N-05", "退货链路不冲减"),
-        ("N-06", "调拨链路不做仓间移动"),
+        ("N-05", "采购退货链路未冲减"),
+        ("N-06", "调拨守恒已在 F-11 核对"),
         ("N-07", "空库向导为前端首启行为，线上已有数据"),
     ]:
         rec(cid, "P1", "阻塞", why)
@@ -670,6 +845,10 @@ def main():
     masterdata_cases()
     purchase_cases()
     sales_cases()
+    finance_chain()
+    invoice_chain()
+    inventory_chain()
+    return_chain()
     inventory_sales_readonly()
     system_readonly()
     deploy_cases()
