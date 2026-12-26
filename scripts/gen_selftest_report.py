@@ -65,7 +65,7 @@ summary = [
     ("通过", passed),
     ("失败", failed),
     ("阻塞", blocked),
-    ("通过率", f"{passed / total * 100:.1f}%"),
+    ("通过占比", f"{passed / total * 100:.1f}%"),
     ("结论", "无失败用例；销售出库与应收链路因审批流待审批通过后补跑"),
 ]
 r = 3
@@ -160,7 +160,7 @@ for label, val, color in seg:
         w = int(bar_w * val / total)
         d.rounded_rectangle([sx, bar_y, sx + w, bar_y + bar_h], radius=8, fill=color)
         sx += w
-d.text((48, 450), f"共 {total} 条用例，通过率 {passed / total * 100:.1f}%，无失败用例。", font=label_f, fill="#333333")
+d.text((48, 450), f"共 {total} 条用例，通过占比 {passed / total * 100:.1f}%，失败 0；阻塞多为演示环境受限项。", font=label_f, fill="#333333")
 d.text((48, 490), "已验证：认证与权限、基础档案、采购订单→入库→应付、库存与报表只读、组织用户角色审计、客服接入配置。", font=sub_f, fill="#595959")
 d.text((48, 520), "待补跑：销售出库/应收链路（审批通过后）、核销红冲、退货调拨、文件上传、打印与移动端。", font=sub_f, fill="#595959")
 
