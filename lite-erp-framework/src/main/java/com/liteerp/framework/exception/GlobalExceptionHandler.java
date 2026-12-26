@@ -12,9 +12,13 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MultipartException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 
 import java.time.format.DateTimeParseException;
 import java.util.stream.Collectors;
@@ -77,6 +81,21 @@ public class GlobalExceptionHandler {
     @ExceptionHandler({AccessDeniedException.class, AuthenticationException.class})
     public void handleSecurity(RuntimeException e) {
         throw e;
+    }
+
+    /**
+     * 路径存在但方法不支持（如对只读列表 POST）要回 405，而不是「系统繁忙」。
+     */
+    @ExceptionHandler({MultipartException.class, MissingServletRequestPartException.class})
+    public Result<Void> handleMultipart(Exception e, HttpServletRequest request) {
+        log.warn("上传请求格式不正确 uri={} msg={}", request.getRequestURI(), e.getMessage());
+        return Result.fail(ErrorCode.PARAM_ERROR.getCode(), "请用 multipart/form-data 上传文件，字段名 file");
+    }
+
+    @ExceptionHandler({HttpRequestMethodNotSupportedException.class, NoResourceFoundException.class})
+    public Result<Void> handleMethod(Exception e, HttpServletRequest request) {
+        log.warn("请求方法或路径不匹配 uri={} msg={}", request.getRequestURI(), e.getMessage());
+        return Result.fail(ErrorCode.METHOD_NOT_ALLOWED.getCode(), "接口不支持该请求方式");
     }
 
     @ExceptionHandler(Exception.class)

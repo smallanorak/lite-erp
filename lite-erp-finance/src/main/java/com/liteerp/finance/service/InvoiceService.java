@@ -346,9 +346,15 @@ public class InvoiceService {
         if (table == null) {
             throw BizException.of(ErrorCode.PARAM_ERROR, "不支持的勾稽单据类型：" + sourceType);
         }
-        BigDecimal total = jdbcTemplate.queryForObject(
+        // queryForObject 在无记录时抛 EmptyResultDataAccessException，会被兜底成「系统繁忙」，
+        // 这里先取列表再判空，让不存在的单据稳定回 404。
+        java.util.List<BigDecimal> rows = jdbcTemplate.queryForList(
                 "select coalesce(total_amount,0) from " + table + " where tenant_id = ? and id = ? and deleted = 0",
                 BigDecimal.class, TenantContext.getTenantId(), sourceId);
+        if (rows.isEmpty()) {
+            throw BizException.of(ErrorCode.NOT_FOUND, "勾稽单据不存在：" + sourceId);
+        }
+        BigDecimal total = rows.get(0);
         if (total == null) {
             throw BizException.of(ErrorCode.NOT_FOUND, "勾稽单据不存在：" + sourceId);
         }

@@ -358,6 +358,10 @@ public class InventoryService {
         if (query.getWarehouseId() != null) {
             wrapper.eq("warehouse_id", query.getWarehouseId());
         }
+        // 单据页"看这个物料在各仓的库存"要按物料过滤；缺这条只能全量下发再让前端筛
+        if (query.getMaterialId() != null) {
+            wrapper.eq("material_id", query.getMaterialId());
+        }
         if (StringUtils.hasText(query.getKeyword())) {
             String kw = query.getKeyword().trim();
             wrapper.and(w -> w.like("material_code", kw).or().like("material_name", kw));
@@ -421,6 +425,10 @@ public class InventoryService {
         QueryWrapper<InvStock> wrapper = new QueryWrapper<>();
         if (query.getWarehouseId() != null) {
             wrapper.eq("warehouse_id", query.getWarehouseId());
+        }
+        // 单据页"看这个物料在各仓的库存"要按物料过滤；缺这条只能全量下发再让前端筛
+        if (query.getMaterialId() != null) {
+            wrapper.eq("material_id", query.getMaterialId());
         }
         if (StringUtils.hasText(query.getKeyword())) {
             String kw = query.getKeyword().trim();
@@ -677,6 +685,7 @@ public class InventoryService {
     @lombok.EqualsAndHashCode(callSuper = true)
     public static class StockQuery extends PageQuery {
         private Long warehouseId;
+        private Long materialId;
         private Boolean onlyPositive;
     }
 
