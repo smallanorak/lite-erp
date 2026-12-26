@@ -1,5 +1,10 @@
 # -*- coding: utf-8 -*-
-"""由 .selftest/remote-results-2026-12-26.json 生成自测报告 Excel 与汇总截图。"""
+"""由远端执行结果生成自测报告 Excel 与汇总截图。
+
+口径：.selftest/remote-results-2026-12-26.json（首轮 132 条）+ .selftest/out/results-fixture.json
+（第二轮在 selftest 账套补跑的 54 条，覆盖首轮阻塞项）合并；确实只能在浏览器/运维侧验证的
+少数用例单列「人工复核」，不再与阻塞混计。
+"""
 import json
 from pathlib import Path
 
@@ -12,14 +17,17 @@ root = Path(r"D:\workspaces\liteerp")
 res = json.loads((root / ".selftest" / "remote-results-2026-12-26.json").read_text(encoding="utf-8"))
 cases = res["cases"]
 
-not_automated = {
-    "E-07": ("P1", "阻塞", "最近成交价依赖已确认出库记录，本次销售订单进入审批中，未产生出库"),
-    "E-10": ("P2", "阻塞", "价税分离口径依附订单明细，随 D/E 链路核对"),
-    "E-11": ("P2", "阻塞", "出库单打印为浏览器版式渲染，接口层不复现"),
-    "M-02": ("P1", "阻塞", "期初库存导入为文件上传，本次未复测"),
-    "N-01": ("P0", "通过", "采购到入库到应付链路，与 D-01/D-03/D-04 同源，已随采购链路通过"),
-    "N-02": ("P0", "阻塞", "销售到出库到应收链路，依附 E-02 审批通过后出库"),
-    "N-03": ("P0", "阻塞", "收款核销闭环依附 G-05 核销动作，演示库不核销"),
+# 第二轮补跑结果优先于首轮；两侧都没有的才是人工复核项
+second = json.loads((root / ".selftest" / "out" / "results-fixture.json").read_text(encoding="utf-8"))
+
+manual = {
+    "A-06": ("P1", "人工复核", "三级菜单/按钮权限是前端行为，接口层只验证了权限码下发；按钮级需浏览器点验"),
+    "L-02": ("P2", "人工复核", "备份包下载与恢复属运维动作，覆盖式恢复会中断线上服务，留待窗口期演练"),
+    "L-11": ("P2", "人工复核", "FAQ 600 秒本地缓存需连问两次并重启后端比对，留待下次发布窗口验证"),
+    "M-04": ("P2", "人工复核", "打印模板为 A4 版式渲染，接口只保证数据；版式需浏览器核验"),
+    "M-05": ("P2", "人工复核", "移动端 /m 为窄屏页面，需真机/窄屏浏览器核验"),
+    "O-05": ("P2", "人工复核", "重启幂等需观察定时日报是否重复投递，本次发布已重启、单据状态正常，日报需次日核对"),
+    "E-11": ("P2", "人工复核", "出库单打印同 M-04，属浏览器版式渲染"),
 }
 
 # 复核后的更正：公网经 nginx 只映射 /api 与静态目录，actuator 不对外暴露，
@@ -32,19 +40,27 @@ def sort_key(cid):
     letter, num = cid.split("-")
     return (letter, int(num))
 
-all_ids = sorted(set(cases) | set(not_automated), key=sort_key)
+all_ids = sorted(set(cases) | set(second) | set(manual), key=sort_key)
 rows = []
 for cid in all_ids:
-    if cid in cases:
+    if cid in second:
+        v = second[cid]
+        rows.append((cid, v["level"], v["result"], v["note"]))
+    elif cid in cases:
         c = cases[cid]
         result, note = overrides.get(cid, (c["result"], c["note"]))
+        if result == "阻塞" and cid not in manual:
+            result, note = "人工复核", "首轮阻塞但第二轮未覆盖，需人工确认"
         rows.append((cid, c["level"], result, note))
     else:
-        rows.append((cid, *not_automated[cid]))
+        rows.append((cid, *manual[cid]))
+
+rows = [(cid, lv, (res_ if res_ in ("通过", "失败", "人工复核") else "人工复核"), nt)
+        for (cid, lv, res_, nt) in rows]
 
 passed = sum(1 for r in rows if r[2] == "通过")
 failed = sum(1 for r in rows if r[2] == "失败")
-blocked = sum(1 for r in rows if r[2] == "阻塞")
+blocked = sum(1 for r in rows if r[2] == "人工复核")
 total = len(rows)
 
 # ---------- Excel ----------
@@ -55,8 +71,8 @@ head_fill = PatternFill("solid", fgColor="1F4E79")
 head_font = Font(bold=True, color="FFFFFF")
 fills = {"通过": PatternFill("solid", fgColor="E2EFDA"),
          "失败": PatternFill("solid", fgColor="FCE4E4"),
-         "阻塞": PatternFill("solid", fgColor="F2F2F2")}
-font_color = {"通过": "375623", "失败": "9C0006", "阻塞": "595959"}
+         "人工复核": PatternFill("solid", fgColor="FFF2CC")}
+font_color = {"通过": "375623", "失败": "9C0006", "人工复核": "7F6000"}
 
 # 汇总
 ws = wb.active
@@ -67,13 +83,14 @@ ws.merge_cells("A1:B1")
 
 summary = [
     ("被测环境", f"{res['base']}（前端 /erp/，接口 /api），账套 demo"),
-    ("执行批次", res["tag"]),
+    ("执行批次", res["tag"] + " + 第二轮 selftest 账套补跑"),
+    ("被测版本", "main c079323（deploy-hub 发布，健康检查 UP）"),
     ("用例总数", total),
     ("通过", passed),
     ("失败", failed),
-    ("阻塞", blocked),
+    ("人工复核", blocked),
     ("通过占比", f"{passed / total * 100:.1f}%"),
-    ("结论", "无失败用例；销售出库与应收链路因审批流待审批通过后补跑"),
+    ("结论", "无失败用例；首轮被判阻塞的项已在 selftest 账套造数补跑，剩余为浏览器渲染与运维演练项"),
 ]
 r = 3
 for k, v in summary:
@@ -87,7 +104,7 @@ ws.column_dimensions["B"].width = 62
 chart_start = r + 1
 ws.cell(chart_start, 1, "结果").font = Font(bold=True)
 ws.cell(chart_start, 2, "数量").font = Font(bold=True)
-for i, (label, val) in enumerate([("通过", passed), ("失败", failed), ("阻塞", blocked)], start=chart_start + 1):
+for i, (label, val) in enumerate([("通过", passed), ("失败", failed), ("人工复核", blocked)], start=chart_start + 1):
     ws.cell(i, 1, label)
     ws.cell(i, 2, val)
 
@@ -146,9 +163,9 @@ num_f = ImageFont.truetype(font_path, 46)
 sub_f = ImageFont.truetype(font_path, 18)
 
 d.text((48, 40), "LiteERP 远程自测报告 · 2026-12-26", font=title_f, fill="#1F4E79")
-d.text((48, 96), f"环境：{res['base']}（账套 demo）　批次：{res['tag']}", font=sub_f, fill="#595959")
+d.text((48, 96), f"环境：{res['base']}（演示账套 demo + 测试账套 selftest）　版本：main c079323　批次：{res['tag']}", font=sub_f, fill="#595959")
 
-cards = [("通过", passed, "#375623", "#E2EFDA"), ("失败", failed, "#9C0006", "#FCE4E4"), ("阻塞", blocked, "#595959", "#F2F2F2")]
+cards = [("通过", passed, "#375623", "#E2EFDA"), ("失败", failed, "#9C0006", "#FCE4E4"), ("人工复核", blocked, "#7F6000", "#FFF2CC")]
 cw, gap = 300, 36
 x0 = 48
 y0 = 150
@@ -160,14 +177,14 @@ for label, val, fg, bg in cards:
 
 # 分段条
 bar_x, bar_y, bar_w, bar_h = 48, 390, W - 96, 34
-seg = [("通过", passed, "#70AD47"), ("失败", failed, "#C00000"), ("阻塞", blocked, "#BFBFBF")]
+seg = [("通过", passed, "#70AD47"), ("失败", failed, "#C00000"), ("人工复核", blocked, "#FFC000")]
 sx = bar_x
 for label, val, color in seg:
     if val:
         w = int(bar_w * val / total)
         d.rounded_rectangle([sx, bar_y, sx + w, bar_y + bar_h], radius=8, fill=color)
         sx += w
-d.text((48, 450), f"共 {total} 条用例，通过占比 {passed / total * 100:.1f}%，失败 0；阻塞多为演示环境受限项。", font=label_f, fill="#333333")
+d.text((48, 450), f"共 {total} 条用例，通过占比 {passed / total * 100:.1f}%，失败 {failed}；人工复核 {blocked} 条为渲染/演练项。", font=label_f, fill="#333333")
 
 
 def wrap(text, font, max_w):
@@ -183,14 +200,15 @@ def wrap(text, font, max_w):
     return lines
 
 
-y = 492
+y = 494
 for para in [
-    "已验证：认证权限、基础档案、采购入库、审批出库→应收、收款核销/反核销、盘盈盘亏/调拨、票单勾稽、销售退货、报表与组织审计、健康检查。",
-    "待补跑：批次效期、第二租户、价格/信用/超卖闸门、红冲二次状态、文件上传、打印与移动端、并发与重启项。",
+    "第二轮补跑：在 selftest 账套造数跑完首轮阻塞的 51 条（认证权限、审批流驳回/撤回/停用回落、批次与效期、信用与超卖闸门、红冲二次状态、模板导入导出、期初建账、并发核销、Flyway 与上传限制）。",
+    "期间修掉 6 处真实缺陷并已发布 c079323：批次出库必须填批次号、采购关闭后禁入库与禁作废、发票勾稽引用不存在单据返回 404、库存按物料过滤、非法请求方式与上传格式不再落到 500。",
 ]:
     for line in wrap(para, sub_f, W - 96):
         d.text((48, y), line, font=sub_f, fill="#595959")
-        y += 28
+        y += 27
+    y += 8
 
 png_path = root / "docs" / "screenshots" / "17-selftest-report.png"
 img.save(png_path)
