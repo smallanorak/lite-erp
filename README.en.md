@@ -29,7 +29,7 @@ Demo site: **<http://www.nohub.site/erp/>**
 | `warehouse01` | `Demo@2026` | Warehouse |
 | `finance01` | `Demo@2026` | Finance |
 
-Only one read-only visitor account and four business-role accounts are exposed on the demo site: each can run its own documents but cannot see users, roles, tenants or system settings. No administrator account is published; ask the maintainer if you need an admin walkthrough. See [demo accounts](docs/DEMO-ACCOUNTS.md) for per-role menus. Data on the demo site may be modified by visitors; if a password no longer works, follow the steps in that document.
+Only one read-only visitor account and four business-role accounts are exposed on the demo site: each can run its own documents but cannot see users, roles, tenants or system settings. No administrator account is published; ask the maintainer if you need an admin walkthrough. See [demo accounts](docs/DEMO-ACCOUNTS.md) for per-role menus.
 
 ---
 
@@ -65,16 +65,17 @@ A persistent "assistant" entry sits in the bottom-right corner and answers in-pr
 
 It is not a raw LLM behind an input box:
 
-- **Block first, then ask the platform**: an incoming message passes sensitive-word checks first (a hit returns a fixed reply and never reaches the platform), then local canned answers, and only then the FAQ platform; the answer is re-checked before display
-- **Knowledge base first**: the FAQ knowledge base is searched first; a hit is returned directly with its source. Only on a miss does the model generate an answer, grounded in retrieved context
+- **Local phrases first**: identity, greetings and high-frequency basics (master data, documents, AR/AP, approvals) are answered by built-in canned answers without calling the platform; tenants can maintain their own phrases under Settings → Customer service
+- **Sensitive terms first priority**: violating content is blocked with a fixed reply before any platform call
+- **Knowledge base first**: questions not covered by local phrases search the FAQ knowledge base first; a hit returns directly with its source, and only a miss goes to the model, grounded in retrieved context
 - **Streaming answers**: SSE token-by-token output, first characters within a second
-- **Business-side guardrails** (`FaqGuard`): sensitive terms are blocked; off-topic questions (weather, stocks, chit-chat) are politely declined and steered back to the product; non-Chinese questions are answered in Chinese. Checks run before any upstream call, so blocked questions consume no model quota
+- **Business-side guardrails**: off-topic questions (weather, stocks, chit-chat) are politely declined and steered back to the product; non-Chinese questions are answered in Chinese. Checks run before any upstream call, so blocked questions consume no model quota
 - **Answer fallback**: model output passes the same guardrails; an off-target answer is replaced with a fixed reply instead of polluting the dialog
 - **Feedback loop**: every answer has helpful / not-helpful buttons, flowing back to the FAQ platform to grow the knowledge base
 - **Traceable**: one question shares a single traceId across ERP and the FAQ platform, so logs line up on both sides
 - **Protocol-faithful**: `X-App-Id / X-Timestamp / X-Nonce / X-Signature` with HMAC-SHA256 over six segments; ask and feedback send `Idempotency-Key` (reused across retries so the platform computes once), streaming omits it as the platform requires
 
-Integration is optional: with `liteerp.faq.enabled=false` the entry is hidden, the backend proxy is not started, and single-node deployments need no extra dependency. Credentials are provisioned server-side (`sys_faq_config` or `LITEERP_FAQ_*` env vars); there is no in-app integration settings page, and admins only maintain canned answers and sensitive words under Settings → Customer service. Guardrail word lists can be overridden through `LITEERP_FAQ_GUARD_*` environment variables without rebuilding. See [docs/FAQ-INTEGRATION.md](docs/FAQ-INTEGRATION.md).
+Integration is optional: with `liteerp.faq.enabled=false` the entry is hidden, the backend proxy is not started, and single-node deployments need no extra dependency. **Onboarding is registration-based**: under Settings → Assistant onboarding, an admin fills in the FAQ platform address, account phone number and SMS code to complete sign-up/login, outbound-IP check and appId/appSecret issuance in one step; credentials are encrypted at rest and take effect immediately. Ops can still fall back to `LITEERP_FAQ_*` env vars. Canned answers and sensitive words are maintained under Settings → Customer service. Guardrail word lists can be overridden through `LITEERP_FAQ_GUARD_*` environment variables without rebuilding. See [docs/FAQ-INTEGRATION.md](docs/FAQ-INTEGRATION.md).
 
 ---
 
@@ -126,11 +127,7 @@ python3 scripts/restore.py --file backups/liteerp-backup-*.zip --data-dir data
 python3 scripts/smoke_test.py                    # must be all green after restore
 ```
 
-The archive contains `manifest.json` (schema version and row counts for 11 key tables) plus the database payload. H2 uses the native `BACKUP TO` (online, no downtime); MySQL invokes `mysqldump` and exits with an error if the binary is missing, rather than producing an empty archive.
-
-Restore drill result: 20 materials at backup time, one `SENTINEL-001` record added, service stopped and restored; the sentinel is gone, row counts return to 20 and the smoke test passes. The old database is renamed to `data.before-restore-<timestamp>` rather than deleted.
-
-The settings page also shows the timestamp and size of the newest archive found in `backups/`. Backup failures are usually silent — the real risk is nobody noticing that it stopped running three weeks ago.
+The archive contains `manifest.json` (schema version and row counts for 11 key tables) plus the database payload. H2 uses the native `BACKUP TO` (online, no downtime); MySQL invokes `mysqldump` and exits with an error if the binary is missing, rather than producing an empty archive. On restore, the old database is renamed to `data.before-restore-<timestamp>` rather than deleted.
 
 ---
 
@@ -147,17 +144,14 @@ python3 scripts/smoke_test.py                  # 3. verify a full loop after sta
 - An applied migration file cannot be edited, not even a comment — a checksum mismatch aborts startup. Add a new `V*.sql` instead.
 - Upgrades do not backfill data: existing documents get no batch numbers, historical costs are not recalculated.
 - Rollback means restoring the backup; there is no undo script.
-- A full drill on a real database is recorded in [docs/UPGRADE-DRILL.md](docs/UPGRADE-DRILL.md).
 
 ---
 
 ## Observability
 
-Every request carries a 16-character `traceId` in the `X-Trace-Id` header, in the response body, and at the start of every log line. Requests slower than one second get their own `慢请求` warning line. Threads that are not request threads keep the id too: `faq-stream-N` inherits it from the caller, the daily digest runs under `job-digest-xxxxxxxx`, and async tasks inherit it through an MDC task decorator. `/actuator/metrics` (including per-endpoint latency percentiles) is admin-only.
+Every request carries a 16-character `traceId` in the `X-Trace-Id` header, in the response body, and at the start of every log line; requests slower than one second get their own slow-request log line. To diagnose an issue, start from the traceId shown at the bottom-right of the page.
 
-To diagnose slow save operations, start from the `traceId`: it is shown at the bottom-right of the page and matches the `X-Trace-Id` header, response body and log line.
-
-For container or load-balancer probes, `GET /actuator/health` is whitelisted and needs no token; it returns `{"status":"UP"}` without exposing database details. Metric definitions (in Chinese) are documented in [docs/METRICS.md](docs/METRICS.md).
+For container or load-balancer probes, `GET /actuator/health` is whitelisted and needs no token; it returns `{"status":"UP"}` without exposing database details. The metrics endpoint `/actuator/metrics` is admin-only. Metric definitions are documented in [docs/METRICS.md](docs/METRICS.md).
 
 ---
 
@@ -251,8 +245,8 @@ Screenshots come from a real local dev database seeded by `scripts/seed_showcase
 | Invoices | Input/output invoice ledger, **invoice-document matching (partial, unmatch, balance checks), smart suggestions, discrepancy list** |
 | Reports | Management dashboard, margin ranking by customer/material, inventory turnover days, purchase price trend, **Excel export for all four reports (with the calculation basis written inside the file)**, customer/supplier statements |
 | Printing | A4 templates for receipts, shipments and statements, with amount-in-words and signature blocks |
-| System | Multi-tenant provisioning/suspension/renewal (deletion is an ops-only API, no UI entry), JWT login (**optional tenant code for multi-tenant logins**), 30 permission codes with menu/route/button levels, user management, audit log, system settings, **daily digest push** (WeCom / DingTalk / Feishu, previous-day numbers at 09:00, with preview and manual send), **plugin SPI**, **one-click backup**, **traceId + admin metrics** |
-| AI assistant | Floating entry with **SSE streaming answers**, **knowledge-base-first retrieval**, **sensitive-term and off-topic blocking**, answer fallback, helpful/not-helpful feedback, shared traceId with the FAQ platform; entry hides itself with no extra dependency when unconfigured |
+| System | Multi-tenant provisioning/suspension/renewal (deletion is an ops-only API, no UI entry), JWT login (**optional tenant code for multi-tenant logins**), menu/route/button permission levels, user management, audit log, system settings, **daily digest push** (WeCom / DingTalk / Feishu, previous-day numbers at 09:00, with preview and manual send), **plugin SPI**, **one-click backup**, **traceId + admin metrics** |
+| AI assistant | Floating entry with **SSE streaming answers**, **local phrases first** (identity/greetings/high-frequency basics answered in place), **knowledge-base-first retrieval**, **sensitive-term and off-topic blocking**, answer fallback, helpful/not-helpful feedback, shared traceId with the FAQ platform; entry hides itself with no extra dependency when unconfigured |
 | Mobile | `/m`: five bottom entries (home / stock / scan / tasks / me), stock and near-expiry lookup by scan or code, and confirming draft receipts and shipments on site; opening any back-office URL on a narrow screen lands here, with a "desktop version" switch under Me |
 | UI | Three row densities, light / dark / follow-system themes (charts repaint), per-page column visibility, **row actions collapsed into an overflow menu**, **narrow-screen fallback to mobile**; all colors come from `src/styles/theme.css` tokens |
 
@@ -282,18 +276,11 @@ Every metric has a stated calculation method, so report figures can be reconcile
 ## Verification
 
 ```bash
-mvn test                                        # 92 JUnit cases
-python3 scripts/smoke_test.py                   # 23-step end-to-end over HTTP
-python3 scripts/verify_multi_unit.py            # 2 t in → 2000 kg, 0.5 t out → 1500 kg
-node scripts/verify_id_precision.mjs            # snowflake IDs survive JSON.parse
-python3 scripts/preview_server.py             # serve dist, proxy /api -> 8088
-pwsh scripts/verify-ui.ps1 -BaseUrl http://127.0.0.1:4180   # headless UI check: cards, menus, table rows, zero console errors
-python3 scripts/bundle_size.py                  # first-load gzip must stay under 150 KB
+mvn test                                        # backend JUnit cases
+python3 scripts/smoke_test.py                   # end-to-end over HTTP
 ```
 
-UI changes are tested locally before shipping: start the jar on 8080 and `npm run dev` on 5173, then run `desktop.py`, `desktop2.py`, `flows.py`, `sweep.py desktop|laptop|mobile`, `mobile.py` and `guard.py` under `scripts/ui-smoke/`. Playwright drives the local Edge build headlessly and leaves screenshots behind. It checks the DOM after real clicks and horizontal overflow, not just "the build passed" — the last round caught two issues that were invisible online (the report page calling a method that lives on another API module, and back-office pages overflowing by 364 px on a phone). Prerequisites and per-script coverage: [scripts/ui-smoke/README.md](scripts/ui-smoke/README.md).
-
-The "numbers reconcile" test group earned its keep on day one: it caught a real bug where reversing a shipment without an explicit cost silently zeroed the inventory average cost (goods still there, value gone). Fixed and covered.
+UI changes are tested locally before shipping: after `npm run build`, run the desktop, full-site, mobile and narrow-screen checks under [scripts/ui-smoke/README.md](scripts/ui-smoke/README.md). They verify the DOM and horizontal overflow after real clicks, not just "the build passed".
 
 ---
 

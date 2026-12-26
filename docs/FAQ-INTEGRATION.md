@@ -81,7 +81,7 @@ LITEERP_FAQ_APP_ID=<门户「接入管理」里申请的 appId>
 LITEERP_FAQ_APP_SECRET=<对应的 appSecret，只出现一次>
 ```
 
-`base-url` **不带尾部斜杠**，也不要写到 `admin.html` / `console/`——那是页面，不是 API 根。仓库里 `deploy/docker-compose.yml` 的 `demo-app / demo-secret-please-change` 只用于本地联调，线上不生效。
+`base-url` **不带尾部斜杠**，也不要写到 `admin.html` / `console/`——那是页面，不是 API 根。compose 里的本地联调占位凭据线上不生效，生产以注册制申请的 appId / appSecret 为准。
 
 代理接口：
 
@@ -162,7 +162,7 @@ ERP 侧完全按平台《接入指南-外部系统》落地，不自定义协议
 
 ## 4. 知识库运营
 
-FAQ Platform 的知识模型为「分类 → 标准问题 → 答案 → 同义问法」，通过租户管理端维护（`X-Admin-Token`，默认 `local-admin-token`）。
+FAQ Platform 的知识模型为「分类 → 标准问题 → 答案 → 同义问法」，通过租户管理端维护（`X-Admin-Token`，由平台侧签发配置）。
 
 ### 4.1 知识来源映射
 
@@ -190,13 +190,13 @@ question,answer,answerType,tags,synonyms,weight,status
 ```bash
 # 校验（不写库）
 curl -X POST "http://localhost:8080/api/v1/tenant/faq/import?dryRun=true" \
-  -H "X-Admin-Token: local-admin-token" \
+  -H "X-Admin-Token: <平台管理员令牌>" \
   -H "Content-Type: text/plain" \
   --data-binary @docs/faq-knowledge-sample.csv
 
 # 正式导入
 curl -X POST "http://localhost:8080/api/v1/tenant/faq/import?dryRun=false" \
-  -H "X-Admin-Token: local-admin-token" \
+  -H "X-Admin-Token: <平台管理员令牌>" \
   -H "Content-Type: text/plain" \
   --data-binary @docs/faq-knowledge-sample.csv
 ```
@@ -205,7 +205,7 @@ curl -X POST "http://localhost:8080/api/v1/tenant/faq/import?dryRun=false" \
 
 ```bash
 curl -X POST "http://localhost:8080/api/v1/tenant/faq" \
-  -H "X-Admin-Token: local-admin-token" \
+  -H "X-Admin-Token: <平台管理员令牌>" \
   -H "Content-Type: application/json" \
   -d '{
     "question": "如何创建采购订单",
@@ -222,7 +222,7 @@ curl -X POST "http://localhost:8080/api/v1/tenant/faq" \
 ```bash
 # 创建分类
 curl -X POST "http://localhost:8080/api/v1/tenant/category" \
-  -H "X-Admin-Token: local-admin-token" \
+  -H "X-Admin-Token: <平台管理员令牌>" \
   -H "Content-Type: application/json" \
   -d '{"name": "采购管理", "sortNo": 10}'
 ```

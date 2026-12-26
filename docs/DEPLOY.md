@@ -123,10 +123,10 @@ docker compose -f deploy/docker-compose.yml logs -f server
 
 ### 4.1 用 CI 发布的后端镜像（服务器上不用装 JDK / Maven）
 
-打 `v*` tag 时 CI 会把后端镜像推到 GHCR：`ghcr.io/smallanorak/liteerp`，tag 与 git tag 同名（`v1.9.3`），另有一个 `latest`。服务器要的是"能拉就拉、拉不到再编"，所以在 `deploy/.env` 里把版本写死：
+打 `v*` tag 时 CI 会把后端镜像推到 GHCR：`ghcr.io/smallanorak/liteerp`，tag 与 git tag 同名（示例 `v1.10.0`），另有一个 `latest`。服务器要的是"能拉就拉、拉不到再编"，所以在 `deploy/.env` 里把版本写死：
 
 ```ini
-LITEERP_VERSION=v1.9.3   # 与 git tag 同名，带 v 前缀；留空则取 latest
+LITEERP_VERSION=v1.10.0   # 与 git tag 同名，带 v 前缀；留空则取 latest
 ```
 
 ```bash
@@ -191,7 +191,7 @@ docker compose down -v            # 停止并删除数据（危险）
 | `SERVER_PORT` | `8080` | 后端端口 |
 | `DB_HOST` / `DB_PORT` | `127.0.0.1` / `3306` | 仅 prod 生效 |
 | `DB_NAME` | `liteerp` | 库名 |
-| `DB_USER` / `DB_PASSWORD` | `liteerp` / `liteerp` | 账号密码 |
+| `DB_USER` / `DB_PASSWORD` | 由 `.env` 配置 | 数据库账号密码，生产必须用强口令 |
 | `DB_POOL_SIZE` | `20` | Hikari 最大连接数 |
 | `LITEERP_JWT_SECRET` | 内置占位串 | **生产必须换** |
 | `LITEERP_ADMIN_PASSWORD` | 无默认值 | 仅在 admin 不存在时生效；不配则生成一次性随机口令并强制首次登录改密 |
