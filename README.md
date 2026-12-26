@@ -13,7 +13,7 @@
 
 ![经营看板](docs/screenshots/02-dashboard.png)
 
-> 如果这个项目帮你省下了搭脚手架的时间，点个 [Star](https://github.com/smallanorak/liteerp) 就是最直接的支持——也欢迎带业务场景来提需求。
+> 如果这个项目帮你省下了搭脚手架的时间，欢迎点个 [Star](https://github.com/smallanorak/liteerp) 表示支持；有业务场景也欢迎来提 Issue。
 
 ---
 
