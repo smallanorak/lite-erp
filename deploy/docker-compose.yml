@@ -8,10 +8,11 @@ services:
     container_name: liteerp-mysql
     restart: unless-stopped
     environment:
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root123456}
+      # 以下为本地试用示例占位口令，生产部署必须在 .env 中改成强口令
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-example-root-pwd}
       MYSQL_DATABASE: liteerp
       MYSQL_USER: liteerp
-      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-liteerp123}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-example-app-pwd}
       TZ: Asia/Shanghai
     command:
       - --character-set-server=utf8mb4
@@ -22,7 +23,7 @@ services:
     volumes:
       - mysql-data:/var/lib/mysql
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-p${MYSQL_ROOT_PASSWORD:-root123456}"]
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-p${MYSQL_ROOT_PASSWORD:-example-root-pwd}"]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -33,7 +34,7 @@ services:
     build:
       context: ..
       dockerfile: deploy/Dockerfile
-    # 默认直接拉 CI 发布的镜像（tag 形如 v1.9.0，与 git tag 一致）；
+    # 默认直接拉 CI 发布的镜像（tag 形如 v1.10.0，与 git tag 一致）；
     # 需要本地改代码构建时加 --build，compose 会覆盖同名镜像
     image: ${LITEERP_IMAGE:-ghcr.io/smallanorak/liteerp}:${LITEERP_VERSION:-latest}
     container_name: lite-erp-server
@@ -47,7 +48,7 @@ services:
       DB_PORT: "3306"
       DB_NAME: liteerp
       DB_USER: liteerp
-      DB_PASSWORD: ${MYSQL_PASSWORD:-liteerp123}
+      DB_PASSWORD: ${MYSQL_PASSWORD:-example-app-pwd}
       DB_POOL_SIZE: "20"
       LITEERP_JWT_SECRET: ${JWT_SECRET:?未设置 JWT_SECRET。请先在 deploy/.env 里设置 JWT_SECRET=$(openssl rand -base64 48)}
       # 留空则后端启动时生成一次性随机口令并打印到日志，且强制首次登录改密
@@ -57,8 +58,9 @@ services:
       # app-id / app-secret 与 FAQ Platform 管理端签发的接入应用一致。
       LITEERP_FAQ_ENABLED: ${LITEERP_FAQ_ENABLED:-true}
       LITEERP_FAQ_BASE_URL: ${LITEERP_FAQ_BASE_URL:-}
-      LITEERP_FAQ_APP_ID: ${LITEERP_FAQ_APP_ID:-demo-app}
-      LITEERP_FAQ_APP_SECRET: ${LITEERP_FAQ_APP_SECRET:-demo-secret-please-change}
+      # 接入凭据由注册制申请后落库，这里不提供默认 appId / appSecret
+      LITEERP_FAQ_APP_ID: ${LITEERP_FAQ_APP_ID:-}
+      LITEERP_FAQ_APP_SECRET: ${LITEERP_FAQ_APP_SECRET:-}
       JAVA_OPTS: "-Xms256m -Xmx512m -Dfile.encoding=UTF-8 -Duser.timezone=Asia/Shanghai"
     ports:
       - "${SERVER_PORT:-8080}:8080"
