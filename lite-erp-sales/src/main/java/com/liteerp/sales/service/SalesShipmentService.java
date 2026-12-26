@@ -210,6 +210,14 @@ public class SalesShipmentService {
                 }
             }
 
+            // 批次物料出库必须带批次号，否则批次账永远清不掉、追溯也断链
+            MdMaterial itemMaterial = materialMapper.selectById(item.getMaterialId());
+            if (itemMaterial != null && Integer.valueOf(1).equals(itemMaterial.getBatchManaged())
+                    && (item.getBatchNo() == null || item.getBatchNo().isBlank())) {
+                throw BizException.of(ErrorCode.PARAM_ERROR,
+                        itemMaterial.getName() + " 启用了批次管理，必须指定批次号");
+            }
+
             StockChangeResult result = inventoryService.changeStock(StockChangeCommand.builder()
                     .bizType(BizType.SAL_SHIPMENT)
                     .docNo(shipment.getDocNo())
@@ -219,8 +227,7 @@ public class SalesShipmentService {
                     .batchNo(item.getBatchNo())
                     .refType("SAL_SHIPMENT")
                     .refId(shipment.getId())
-                    .build());
-            item.setCostAmount(result.getAmount());
+                    .build());            item.setCostAmount(result.getAmount());
             shipmentItemMapper.updateById(item);
 
             total = total.add(item.getAmount());

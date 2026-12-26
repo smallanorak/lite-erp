@@ -105,6 +105,12 @@ public class PurchaseReceiptService {
                 && !DocStatus.CLOSED.name().equals(order.getStatus())) {
             throw BizException.of(ErrorCode.PUR_ORDER_STATUS_INVALID, "只有已确认的采购订单可以入库");
         }
+        // CLOSED 既表示「全部入库完成自动完结」，也表示人工提前关闭。
+        // 提前关闭（未收满）的单子再入库会把「关单」变成空操作，这里按收满与否区分。
+        if (DocStatus.CLOSED.name().equals(order.getStatus()) && !receivedFully(order)) {
+            throw BizException.of(ErrorCode.PUR_ORDER_STATUS_INVALID,
+                    "订单已关闭，不能再入库；如需继续收货请先作废重建");
+        }
         MdWarehouse warehouse = warehouseMapper.selectById(request.getWarehouseId());
         if (warehouse == null) {
             throw BizException.of(ErrorCode.NOT_FOUND, "仓库不存在");
@@ -369,6 +375,18 @@ public class PurchaseReceiptService {
         }
         BigDecimal rate = taxRate.divide(new BigDecimal("100"), 6, RoundingMode.HALF_UP);
         return amount.divide(BigDecimal.ONE.add(rate), 2, RoundingMode.HALF_UP);
+    }
+
+    /**
+     * 订单是否已经收满（明细数量与累计入库数量对齐）。
+     */
+    private boolean receivedFully(PurOrder order) {
+        BigDecimal totalQty = orderItemMapper.sumQty(order.getId());
+        BigDecimal received = orderItemMapper.sumReceivedQty(order.getId());
+        if (totalQty == null || received == null || totalQty.signum() <= 0) {
+            return false;
+        }
+        return received.compareTo(totalQty) >= 0;
     }
 
     /**

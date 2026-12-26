@@ -14,6 +14,7 @@ public enum ErrorCode {
     UNAUTHORIZED(401, "未登录或登录已过期"),
     FORBIDDEN(403, "无访问权限"),
     NOT_FOUND(404, "资源不存在"),
+    METHOD_NOT_ALLOWED(405, "接口不支持该请求方式"),
     SYSTEM_ERROR(500, "系统繁忙，请稍后重试"),
 
     MASTER_DATA_DUPLICATE(1001, "编码已存在"),
