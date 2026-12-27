@@ -195,6 +195,7 @@ docker compose down -v            # 停止并删除数据（危险）
 | `DB_POOL_SIZE` | `20` | Hikari 最大连接数 |
 | `LITEERP_JWT_SECRET` | 内置占位串 | **生产必须换** |
 | `LITEERP_ADMIN_PASSWORD` | 无默认值 | 仅在 admin 不存在时生效；不配则生成一次性随机口令并强制首次登录改密 |
+| `LITEERP_DEMO_ACCOUNT_ENABLED` | 按 profile：非 prod 开，prod 关 | 是否创建固定口令的只读演示访客 `demo`。正式生产保持关闭；公开演示站在 prod 下需保留访客号时显式设为 `true` |
 | `LITEERP_CORS_ORIGINS` | `localhost:5173` 等 | 允许的跨域来源，逗号分隔；**禁止配 `*`**（会与携带凭据的 CORS 组合成任意源可用） |
 
 ---
@@ -205,6 +206,7 @@ docker compose down -v            # 停止并删除数据（危险）
 
 - [ ] `LITEERP_JWT_SECRET` 已替换为 32 位以上随机串（`openssl rand -base64 48`）
 - [ ] `LITEERP_ADMIN_PASSWORD` 已替换，且首次登录后立即改密码
+- [ ] 生产未启用演示访客账号：`LITEERP_DEMO_ACCOUNT_ENABLED` 未设为 `true`；若库中遗留旧版本自动创建的 `demo` 账号，已停用或删除（该账号口令固定、不构成生产凭据）
 - [ ] MySQL 使用独立账号，未使用 root
 - [ ] 前置 Nginx 启用 HTTPS，HTTP 强制跳转
 - [ ] `LITEERP_CORS_ORIGINS` 收敛到真实域名，不保留 `localhost`，且没有配 `*`

@@ -37,7 +37,7 @@ public class AdminInitializer implements ApplicationRunner {
 
     private static final long DEFAULT_TENANT_ID = 1L;
     private static final String DEV_PASSWORD = "admin123";
-    /** 公开演示站专用口令，固定值方便访客登录；只绑只读角色，不构成生产凭据 */
+    /** 演示访客专用口令，固定值方便访客登录；仅在 demo 账号启用时使用，只绑只读角色，不构成生产凭据 */
     private static final String DEMO_PASSWORD = "demo123456";
     private static final String PASSWORD_CHARS =
             "abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -86,6 +86,25 @@ public class AdminInitializer implements ApplicationRunner {
         log.info("已创建默认租户 demo（id={}）", DEFAULT_TENANT_ID);
     }
 
+    private boolean isProduction() {
+        return Arrays.asList(environment.getActiveProfiles()).contains("prod");
+    }
+
+    /**
+     * 演示访客账号是否创建。
+     *
+     * <p>固定口令的只读 demo 号只服务于公开演示/本地试用，不应随正式生产部署落地。
+     * 默认按 profile 决定：非 prod 创建，prod 跳过；公开演示站如必须在 prod 下保留访客号，
+     * 显式设置环境变量 {@code LITEERP_DEMO_ACCOUNT_ENABLED=true} 覆盖默认值。</p>
+     */
+    private boolean demoAccountEnabled() {
+        String env = System.getenv("LITEERP_DEMO_ACCOUNT_ENABLED");
+        if (env != null && !env.isBlank()) {
+            return "true".equalsIgnoreCase(env.trim()) || "1".equals(env.trim());
+        }
+        return !isProduction();
+    }
+
     private void ensureAdmin() {
         Long count = jdbcTemplate.queryForObject(
                 "select count(1) from sys_user where tenant_id = ? and username = 'admin'",
@@ -94,7 +113,7 @@ public class AdminInitializer implements ApplicationRunner {
             return;
         }
 
-        boolean production = Arrays.asList(environment.getActiveProfiles()).contains("prod");
+        boolean production = isProduction();
         String fromEnv = System.getenv("LITEERP_ADMIN_PASSWORD");
         boolean generated = false;
         String rawPassword;
@@ -145,10 +164,16 @@ public class AdminInitializer implements ApplicationRunner {
      * 演示访客账号：固定口令，绑定只读 VIEWER 角色。
      *
      * <p>公开演示站需要一个谁都能登录的账号，但不能让它改数据，所以单独建一个 demo 账号
-     * 并只给浏览权限。口令写死在这里是有意为之——它只用于公开演示，不是生产凭据；
-     * 正式部署不需要演示账号时，删掉 {@link #run} 里的这一行即可。</p>
+     * 并只给浏览权限。该账号口令固定、不构成生产凭据，默认只在非 prod 环境创建；
+     * 生产 profile 下默认跳过，公开演示站需在 prod 下保留时显式开启
+     * {@code LITEERP_DEMO_ACCOUNT_ENABLED=true}。</p>
      */
     private void ensureDemo() {
+        if (!demoAccountEnabled()) {
+            log.info("演示访客账号未启用：生产 profile 默认不创建固定口令演示号；"
+                    + "公开演示需显式设置 LITEERP_DEMO_ACCOUNT_ENABLED=true。");
+            return;
+        }
         Long count = jdbcTemplate.queryForObject(
                 "select count(1) from sys_user where tenant_id = ? and username = 'demo'",
                 Long.class, DEFAULT_TENANT_ID);
