@@ -8,12 +8,12 @@
 [![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.3-6db33f)](https://spring.io/projects/spring-boot)
 [![Vue](https://img.shields.io/badge/Vue-3.5-42b883)](https://vuejs.org/)
 [![License](https://img.shields.io/badge/License-MIT-green)](LICENSE)
-[![Stars](https://img.shields.io/github/stars/smallanorak/liteerp?style=social)](https://github.com/smallanorak/liteerp/stargazers)
-[![Issues](https://img.shields.io/github/issues/smallanorak/liteerp)](https://github.com/smallanorak/liteerp/issues)
+[![Stars](https://img.shields.io/github/stars/smallanorak/lite-erp?style=social)](https://github.com/smallanorak/lite-erp/stargazers)
+[![Issues](https://img.shields.io/github/issues/smallanorak/lite-erp)](https://github.com/smallanorak/lite-erp/issues)
 
 ![经营看板](docs/screenshots/02-dashboard.png)
 
-> 如果这个项目帮你省下了搭脚手架的时间，欢迎点个 [Star](https://github.com/smallanorak/liteerp) 表示支持；有业务场景也欢迎来提 Issue。
+> 如果这个项目帮你省下了搭脚手架的时间，欢迎点个 [Star](https://github.com/smallanorak/lite-erp) 表示支持；有业务场景也欢迎来提 Issue。
 
 ---
 
@@ -117,7 +117,7 @@ docker compose -f deploy/docker-compose.yml up -d --build
 不想在服务器上装 JDK / Maven 的话，直接用 CI 发布的后端镜像（打 tag 时推到 GHCR，tag 与 git tag 同名）：
 
 ```bash
-docker pull ghcr.io/smallanorak/liteerp:v1.10.0      # 或 :latest
+docker pull ghcr.io/smallanorak/lite-erp:v1.10.0      # 或 :latest
 # deploy/.env 里写 LITEERP_VERSION=v1.10.0，然后
 docker compose -f deploy/docker-compose.yml pull server
 docker compose -f deploy/docker-compose.yml up -d
@@ -318,7 +318,7 @@ curl -s http://localhost:8080/actuator/health   # {"status":"UP"}
 ## 项目结构
 
 ```
-liteerp/
+lite-erp/
 ├── lite-erp-common     # 统一响应、异常、基础实体、单据号、插件 SPI、SqlMaps
 ├── lite-erp-framework  # 安全、多租户、ORM、审计、Excel、接口文档
 ├── lite-erp-system     # 租户开通、用户、角色、参数、语言包
@@ -384,8 +384,8 @@ liteerp/
 
 这个项目是一个人在真实业务里磨出来的：没有销售团队，也没有增长预算，能被需要它的人找到，基本只靠 Star 和 Issue 里的真实使用记录。所以——
 
-- **如果觉得有用**：欢迎点个 [Star](https://github.com/smallanorak/liteerp) 表示支持；要是方便，也欢迎把它分享给还在用 Excel 管台账、管库存的同行，作者会非常感谢。每一份认可，都是这个项目继续维护下去的动力。
-- **遇到问题**：提 [Issue](https://github.com/smallanorak/liteerp/issues)，写清版本（`git rev-parse --short HEAD` 或 `/actuator/info`）、复现步骤、期望结果与实际结果。能贴日志就贴日志，页面右下角的 traceId 和日志行里的号是同一个，粘上就能定位
+- **如果觉得有用**：欢迎点个 [Star](https://github.com/smallanorak/lite-erp) 表示支持；要是方便，也欢迎把它分享给还在用 Excel 管台账、管库存的同行，作者会非常感谢。每一份认可，都是这个项目继续维护下去的动力。
+- **遇到问题**：提 [Issue](https://github.com/smallanorak/lite-erp/issues)，写清版本（`git rev-parse --short HEAD` 或 `/actuator/info`）、复现步骤、期望结果与实际结果。能贴日志就贴日志，页面右下角的 traceId 和日志行里的号是同一个，粘上就能定位
 - **想要功能**：同样走 Issue，标题写「需求：xxx」，说清业务场景和现在卡在哪一步。判断标准不复杂——会被多个账套用到、且不破坏「单据可追溯」这条线的，才进路线图；只为一家公司的特殊流程改主干，不做
 - **需要定制**：公司有特定流程要落地（对接已有 WMS/财务软件、改单据样式与打印模板、加审批节点、私有化部署与历史数据迁移、接内部 AI 知识库），可以在 Issue 里留言，说明行业、账套规模、期望上线时间；不方便公开的，直接发邮件到 **[cxb_work@aliyun.com](mailto:cxb_work@aliyun.com)**，标题带「LiteERP 定制」。评估后回复能不能做、大概周期、是否需要付费，不接「先做出来看看」的需求
 - **想提 PR**：先读[贡献指南](docs/CONTRIBUTING.md)；改动超过一个模块的，先开 Issue 对齐方向，避免写完发现思路不一致

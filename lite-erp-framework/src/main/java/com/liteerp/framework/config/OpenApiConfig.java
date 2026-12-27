@@ -23,7 +23,7 @@ public class OpenApiConfig {
                         .title("LiteERP 开放接口")
                         .description("面向中小企业的轻量开源 ERP：进销存 + 往来账")
                         .version("1.0.0")
-                        .contact(new Contact().name("LiteERP").url("https://github.com/liteerp/liteerp")))
+                        .contact(new Contact().name("LiteERP").url("https://github.com/smallanorak/lite-erp")))
                 .addSecurityItem(new SecurityRequirement().addList(schemeName))
                 .components(new Components().addSecuritySchemes(schemeName,
                         new SecurityScheme()

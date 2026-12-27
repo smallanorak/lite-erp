@@ -36,7 +36,7 @@ services:
       dockerfile: deploy/Dockerfile
     # 默认直接拉 CI 发布的镜像（tag 形如 v1.10.0，与 git tag 一致）；
     # 需要本地改代码构建时加 --build，compose 会覆盖同名镜像
-    image: ${LITEERP_IMAGE:-ghcr.io/smallanorak/liteerp}:${LITEERP_VERSION:-latest}
+    image: ${LITEERP_IMAGE:-ghcr.io/smallanorak/lite-erp}:${LITEERP_VERSION:-latest}
     container_name: lite-erp-server
     restart: unless-stopped
     depends_on:

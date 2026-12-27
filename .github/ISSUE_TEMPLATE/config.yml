@@ -1,17 +1,17 @@
 blank_issues_enabled: false
 contact_links:
   - name: 有定制需求（对接 WMS/财务软件、单据模板、审批节点、私有化落地）
-    url: https://github.com/smallanorak/liteerp/issues/new?template=customization.yml
+    url: https://github.com/smallanorak/lite-erp/issues/new?template=customization.yml
     about: 留言说明业务背景与要改的环节，评估后回复能否承接、周期与是否付费
   - name: 不想公开留言，直接发邮件
     url: mailto:cxb_work@aliyun.com?subject=LiteERP%20%E5%AE%9A%E5%88%B6
     about: 定制、商业合作或涉及公司内部信息的问题，标题带「LiteERP」，附行业、账套规模与期望时间
   - name: 部署与启动问题，先看部署指南
-    url: https://github.com/smallanorak/liteerp/blob/main/docs/DEPLOY.md
+    url: https://github.com/smallanorak/lite-erp/blob/main/docs/DEPLOY.md
     about: 端口占用、数据库连不上、Docker 起不来等问题，文档里基本都有答案
   - name: 想参与贡献，先看贡献指南
-    url: https://github.com/smallanorak/liteerp/blob/main/docs/CONTRIBUTING.md
+    url: https://github.com/smallanorak/lite-erp/blob/main/docs/CONTRIBUTING.md
     about: 开发规范、提交约束、代码红线、冒烟脚本怎么跑
   - name: 想先跑起来看看，看 README 快速启动
-    url: https://github.com/smallanorak/liteerp#快速启动
+    url: https://github.com/smallanorak/lite-erp#快速启动
     about: 一条命令起 H2 本地环境，首启自动建管理员账号
