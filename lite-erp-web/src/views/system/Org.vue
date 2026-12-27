@@ -79,7 +79,7 @@
                 </el-tag>
               </template>
             </el-table-column>
-            <el-table-column label="操作" width="140" fixed="right">
+            <el-table-column label="操作" width="140" fixed="right" v-if="can('sys:employee')">
               <template #default="{ row }">
                 <el-button link type="primary" @click="openEmployee(row)">编辑</el-button>
                 <el-popconfirm title="确认删除该员工档案？" @confirm="removeEmployee(row)">
@@ -241,11 +241,14 @@ import { ElMessage } from 'element-plus'
 import { orgApi } from '../../api'
 import { useUserStore } from '../../stores/user'
 
-const { can } = useUserStore()
+const userStore = useUserStore()
+const can = (code) => userStore.can(code)
 
+// 演示访客只读可见：部门树与员工列表均可浏览，写操作仍按真实权限码隐藏
+const preview = computed(() => userStore.isDemoPreview)
 // 部门树两个接口接受 sys:dept / sys:employee 任一，员工列表只认 sys:employee
-const canTree = computed(() => can('sys:dept') || can('sys:employee'))
-const canList = computed(() => can('sys:employee'))
+const canTree = computed(() => preview.value || can('sys:dept') || can('sys:employee'))
+const canList = computed(() => preview.value || can('sys:employee'))
 
 const tree = ref([])
 const flatDepts = ref([])

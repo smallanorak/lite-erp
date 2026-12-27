@@ -12,12 +12,12 @@
         router
         class="menu"
       >
-        <el-menu-item index="/dashboard" v-if="userStore.can('menu:dashboard')">
+        <el-menu-item index="/dashboard" v-if="userStore.canMenu('menu:dashboard')">
           <el-icon><DataBoard /></el-icon>
           <template #title>经营看板</template>
         </el-menu-item>
 
-        <el-menu-item index="/wf/approvals" v-if="userStore.can('menu:workflow')">
+        <el-menu-item index="/wf/approvals" v-if="userStore.canMenu('menu:workflow')">
           <el-icon><Stamp /></el-icon>
           <template #title>
             <span class="menu-label">
@@ -27,14 +27,14 @@
           </template>
         </el-menu-item>
 
-        <el-menu-item index="/system/org" v-if="userStore.can('menu:staff')">
+        <el-menu-item index="/system/org" v-if="userStore.canMenu('menu:staff')">
           <el-icon><OfficeBuilding /></el-icon>
           <template #title>组织架构</template>
         </el-menu-item>
 
         <div class="menu-divider" v-if="!collapsed"></div>
 
-        <el-sub-menu index="md" v-if="userStore.can('menu:masterdata')">
+        <el-sub-menu index="md" v-if="userStore.canMenu('menu:masterdata')">
           <template #title>
             <el-icon><Files /></el-icon>
             <span>基础档案</span>
@@ -45,7 +45,7 @@
           <el-menu-item index="/md/warehouses">仓库档案</el-menu-item>
         </el-sub-menu>
 
-        <el-sub-menu index="pur" v-if="userStore.can('menu:purchase')">
+        <el-sub-menu index="pur" v-if="userStore.canMenu('menu:purchase')">
           <template #title>
             <el-icon><ShoppingCart /></el-icon>
             <span>采购管理</span>
@@ -55,7 +55,7 @@
           <el-menu-item index="/pur/returns">采购退货</el-menu-item>
         </el-sub-menu>
 
-        <el-sub-menu index="sal" v-if="userStore.can('menu:sales')">
+        <el-sub-menu index="sal" v-if="userStore.canMenu('menu:sales')">
           <template #title>
             <el-icon><Sell /></el-icon>
             <span>销售管理</span>
@@ -65,7 +65,7 @@
           <el-menu-item index="/sal/returns">销售退货</el-menu-item>
         </el-sub-menu>
 
-        <el-sub-menu index="inv" v-if="userStore.can('menu:inventory')">
+        <el-sub-menu index="inv" v-if="userStore.canMenu('menu:inventory')">
           <template #title>
             <el-icon><Box /></el-icon>
             <span>库存管理</span>
@@ -79,7 +79,7 @@
 
         <div class="menu-divider" v-if="!collapsed"></div>
 
-        <el-sub-menu index="fin" v-if="userStore.can('menu:finance')">
+        <el-sub-menu index="fin" v-if="userStore.canMenu('menu:finance')">
           <template #title>
             <el-icon><Wallet /></el-icon>
             <span>往来账</span>
@@ -87,20 +87,20 @@
           <el-menu-item index="/fin/arap">应收应付</el-menu-item>
           <el-menu-item index="/fin/settlements">收付款单</el-menu-item>
           <el-menu-item index="/fin/invoices">发票台账</el-menu-item>
-          <el-menu-item index="/fin/reports" v-if="userStore.can('rpt:view')">经营报表</el-menu-item>
+          <el-menu-item index="/fin/reports" v-if="userStore.canMenu('rpt:view')">经营报表</el-menu-item>
         </el-sub-menu>
 
-        <el-sub-menu index="sys" v-if="userStore.can('menu:system')">
+        <el-sub-menu index="sys" v-if="userStore.canMenu('menu:system')">
           <template #title>
             <el-icon><Setting /></el-icon>
             <span>系统设置</span>
           </template>
-          <el-menu-item index="/system/users" v-if="userStore.can('sys:user')">用户管理</el-menu-item>
-          <el-menu-item index="/system/roles" v-if="userStore.can('sys:role')">角色权限</el-menu-item>
-          <el-menu-item index="/wf/definitions" v-if="userStore.can('wf:config')">审批流程</el-menu-item>
-          <el-menu-item index="/system/audit" v-if="userStore.can('sys:audit')">审计日志</el-menu-item>
-          <el-menu-item index="/system/settings" v-if="userStore.can('sys:setting')">系统设置</el-menu-item>
-          <el-menu-item index="/system/cs" v-if="userStore.can('menu:cs')">智能客服</el-menu-item>
+          <el-menu-item index="/system/users" v-if="userStore.canMenu('sys:user')">用户管理</el-menu-item>
+          <el-menu-item index="/system/roles" v-if="userStore.canMenu('sys:role')">角色权限</el-menu-item>
+          <el-menu-item index="/wf/definitions" v-if="userStore.canMenu('wf:config')">审批流程</el-menu-item>
+          <el-menu-item index="/system/audit" v-if="userStore.canMenu('sys:audit')">审计日志</el-menu-item>
+          <el-menu-item index="/system/settings" v-if="userStore.canMenu('sys:setting')">系统设置</el-menu-item>
+          <el-menu-item index="/system/cs" v-if="userStore.canMenu('menu:cs')">智能客服</el-menu-item>
           <el-menu-item index="/system/tenants" v-if="userStore.can('sys:tenant')">租户管理</el-menu-item>
         </el-sub-menu>
       </el-menu>

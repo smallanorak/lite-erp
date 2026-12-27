@@ -29,14 +29,14 @@ public class SysDeptController {
 
     @Operation(summary = "部门列表（扁平）")
     @GetMapping
-    @PreAuthorize("hasAnyAuthority('sys:dept','sys:employee')")
+    @PreAuthorize("hasAnyAuthority('sys:dept','sys:employee') or hasRole('VIEWER')")
     public Result<List<SysDept>> list() {
         return Result.ok(deptService.listAll());
     }
 
     @Operation(summary = "部门树")
     @GetMapping("/tree")
-    @PreAuthorize("hasAnyAuthority('sys:dept','sys:employee')")
+    @PreAuthorize("hasAnyAuthority('sys:dept','sys:employee') or hasRole('VIEWER')")
     public Result<List<DeptTreeNode>> tree() {
         return Result.ok(deptService.tree());
     }

@@ -34,7 +34,6 @@ import java.util.Map;
 @Tag(name = "46-智能助手接入")
 @RestController
 @RequestMapping("/api/system/faq")
-@PreAuthorize("hasAuthority('sys:setting')")
 public class FaqSettingsController {
 
     private final FaqConfigService configService;
@@ -52,12 +51,14 @@ public class FaqSettingsController {
 
     @Operation(summary = "读取接入配置", description = "appSecret 只回掩码")
     @GetMapping("/config")
+    @PreAuthorize("hasAuthority('sys:setting') or hasRole('VIEWER')")
     public Result<FaqConfigView> config() {
         return Result.ok(configService.view());
     }
 
     @Operation(summary = "保存接入配置", description = "保存后立即生效，不需要重启")
     @PutMapping("/config")
+    @PreAuthorize("hasAuthority('sys:setting')")
     @AuditLog(module = "系统", action = "修改智能助手接入配置")
     public Result<FaqConfigView> save(@Valid @RequestBody FaqConfigCommand command) {
         return Result.ok(configService.save(command, TenantContext.getUserId()));
@@ -65,6 +66,7 @@ public class FaqSettingsController {
 
     @Operation(summary = "测试连接", description = "用当前配置发一条探测问题，返回耗时或失败原因")
     @PostMapping("/config/test")
+    @PreAuthorize("hasAuthority('sys:setting')")
     public Result<Map<String, Object>> test() {
         FaqConfig config = configService.effective();
         Map<String, Object> data = new LinkedHashMap<>();
@@ -91,6 +93,7 @@ public class FaqSettingsController {
 
     @Operation(summary = "发送接入注册验证码", description = "对 FAQ Platform 控制台账号发短信；scene=REGISTER 注册新账号，LOGIN 用已有账号")
     @PostMapping("/onboard/sms")
+    @PreAuthorize("hasAuthority('sys:setting')")
     @AuditLog(module = "系统", action = "发送智能助手接入验证码")
     public Result<Map<String, Object>> onboardSms(@Valid @RequestBody OnboardSmsRequest request) {
         return Result.ok(onboardService.sendSms(request.baseUrl(), request.phone(), request.scene()));
@@ -99,6 +102,7 @@ public class FaqSettingsController {
     @Operation(summary = "注册接入并保存凭据",
             description = "注册/登录控制台账号 → 探测出口 IP → 申请 appId/secret → 加密落库 → 测试连接")
     @PostMapping("/onboard")
+    @PreAuthorize("hasAuthority('sys:setting')")
     @AuditLog(module = "系统", action = "注册接入智能助手")
     public Result<Map<String, Object>> onboard(@Valid @RequestBody OnboardRequest request) {
         return Result.ok(onboardService.onboard(new FaqOnboardService.OnboardCommand(
@@ -108,12 +112,14 @@ public class FaqSettingsController {
 
     @Operation(summary = "本地话术列表", description = "只含租户自定义部分，内置话术在前端固定展示")
     @GetMapping("/phrases")
+    @PreAuthorize("hasAuthority('sys:setting') or hasRole('VIEWER')")
     public Result<List<FaqPhraseService.PhraseView>> phrases() {
         return Result.ok(phraseService.list());
     }
 
     @Operation(summary = "新增或修改本地话术")
     @PostMapping("/phrases")
+    @PreAuthorize("hasAuthority('sys:setting')")
     @AuditLog(module = "系统", action = "维护本地话术")
     public Result<Void> savePhrase(@Valid @RequestBody PhraseRequest request) {
         phraseService.save(new FaqPhraseService.PhraseCommand(request.id(), request.title(), request.keywords(),
@@ -124,6 +130,7 @@ public class FaqSettingsController {
 
     @Operation(summary = "删除本地话术")
     @DeleteMapping("/phrases/{id}")
+    @PreAuthorize("hasAuthority('sys:setting')")
     @AuditLog(module = "系统", action = "删除本地话术")
     public Result<Void> deletePhrase(@PathVariable Long id) {
         phraseService.delete(id, TenantContext.getUserId());

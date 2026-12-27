@@ -42,7 +42,6 @@ import java.time.format.DateTimeParseException;
 @Tag(name = "47-智能客服配置")
 @RestController
 @RequestMapping("/api/cs/admin")
-@PreAuthorize("hasAuthority('cs:setting')")
 public class CsAdminController {
 
     private final CsFenceService fenceService;
@@ -62,6 +61,7 @@ public class CsAdminController {
 
     @Operation(summary = "通道围栏列表", description = "按固定通道顺序返回，缺行用出厂值补齐")
     @GetMapping("/fences")
+    @PreAuthorize("hasAuthority('cs:setting') or hasRole('VIEWER')")
     public Result<List<FenceView>> fences() {
         List<FenceView> result = new ArrayList<>();
         for (CsFence fence : fenceService.list()) {
@@ -72,6 +72,7 @@ public class CsAdminController {
 
     @Operation(summary = "保存通道围栏", description = "整行保存，保存后下一个请求生效")
     @PutMapping("/fences/{channel}")
+    @PreAuthorize("hasAuthority('cs:setting')")
     @AuditLog(module = "客服", action = "修改通道围栏")
     public Result<FenceView> saveFence(@PathVariable String channel, @Valid @RequestBody FenceRequest request) {
         CsFence fence = request.toFence(channel);
@@ -83,6 +84,7 @@ public class CsAdminController {
 
     @Operation(summary = "敏感词列表", description = "只含租户自定义部分；内置词在代码里，不重复落库")
     @GetMapping("/sensitive-words")
+    @PreAuthorize("hasAuthority('cs:setting') or hasRole('VIEWER')")
     public Result<List<WordView>> words(@RequestParam(required = false) String category,
                                         @RequestParam(required = false) String keyword) {
         List<WordView> result = new ArrayList<>();
@@ -101,6 +103,7 @@ public class CsAdminController {
 
     @Operation(summary = "新增或修改敏感词", description = "词条入库前归一化；同词同渠道不允许重复")
     @PostMapping("/sensitive-words")
+    @PreAuthorize("hasAuthority('cs:setting')")
     @AuditLog(module = "客服", action = "维护敏感词")
     public Result<Void> saveWord(@Valid @RequestBody WordRequest request) {
         wordService.save(request.toCommand(), TenantContext.getUserId());
@@ -109,6 +112,7 @@ public class CsAdminController {
 
     @Operation(summary = "删除敏感词")
     @DeleteMapping("/sensitive-words/{id}")
+    @PreAuthorize("hasAuthority('cs:setting')")
     @AuditLog(module = "客服", action = "删除敏感词")
     public Result<Void> deleteWord(@PathVariable Long id) {
         wordService.delete(id, TenantContext.getUserId());
@@ -117,6 +121,7 @@ public class CsAdminController {
 
     @Operation(summary = "检测一段文本", description = "发版前自测用：返回命中的词与动作，不改任何配置")
     @PostMapping("/sensitive-words/check")
+    @PreAuthorize("hasAuthority('cs:setting') or hasRole('VIEWER')")
     public Result<List<Map<String, Object>>> checkText(@Valid @RequestBody CheckRequest request) {
         String normalized = FaqGuard.normalize(request.text());
         String channel = request.channel() == null || request.channel().isBlank()
@@ -149,6 +154,7 @@ public class CsAdminController {
 
     @Operation(summary = "对外接入凭据列表", description = "只显示前缀，完整密钥只在新建/轮换时出现一次")
     @GetMapping("/openapi-keys")
+    @PreAuthorize("hasAuthority('cs:setting')")
     public Result<List<KeyView>> openapiKeys() {
         List<KeyView> result = new ArrayList<>();
         for (CsOpenApiClient client : keyService.list(TenantContext.getTenantId())) {
@@ -159,6 +165,7 @@ public class CsAdminController {
 
     @Operation(summary = "新建对外接入凭据", description = "响应里的 plainKey 只返回这一次，刷新后不可再取")
     @PostMapping("/openapi-keys")
+    @PreAuthorize("hasAuthority('cs:setting')")
     @AuditLog(module = "客服", action = "新建对外接入凭据")
     public Result<KeyIssuedView> createOpenapiKey(@Valid @RequestBody KeyRequest request) {
         CsOpenApiKeyService.Issued issued = keyService.create(TenantContext.getTenantId(), request.name().trim(),
@@ -168,6 +175,7 @@ public class CsAdminController {
 
     @Operation(summary = "轮换对外接入凭据", description = "旧密钥立即失效；同样只返回一次新明文")
     @PostMapping("/openapi-keys/{id}/rotate")
+    @PreAuthorize("hasAuthority('cs:setting')")
     @AuditLog(module = "客服", action = "轮换对外接入凭据")
     public Result<KeyIssuedView> rotateOpenapiKey(@PathVariable Long id) {
         CsOpenApiKeyService.Issued issued = keyService.rotate(TenantContext.getTenantId(), id,
@@ -177,6 +185,7 @@ public class CsAdminController {
 
     @Operation(summary = "吊销对外接入凭据")
     @DeleteMapping("/openapi-keys/{id}")
+    @PreAuthorize("hasAuthority('cs:setting')")
     @AuditLog(module = "客服", action = "吊销对外接入凭据")
     public Result<Void> deleteOpenapiKey(@PathVariable Long id) {
         keyService.delete(TenantContext.getTenantId(), id);

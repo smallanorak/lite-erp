@@ -33,7 +33,7 @@
             <span v-if="current">{{ current.name }} 的权限</span>
             <span v-else>请选择左侧角色</span>
             <el-button
-              v-if="current"
+              v-if="current && can('sys:role')"
               type="primary"
               size="small"
               style="float: right"
@@ -50,6 +50,7 @@
                 <el-checkbox
                   :model-value="allChecked(group.items)"
                   :indeterminate="someChecked(group.items)"
+                  :disabled="!can('sys:role')"
                   @change="(v) => toggleGroup(group.items, v)"
                 >全选</el-checkbox>
               </div>
@@ -58,6 +59,7 @@
                   v-for="p in group.items"
                   :key="p.id"
                   :model-value="checked.includes(p.id)"
+                  :disabled="!can('sys:role')"
                   @change="(v) => toggle(p.id, v)"
                 >
                   {{ p.name }}
@@ -83,6 +85,10 @@
 import { ref, computed, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { roleApi } from '../../api'
+import { useUserStore } from '../../stores/user'
+
+const userStore = useUserStore()
+const can = (code) => userStore.can(code)
 
 const roles = ref([])
 const permissions = ref([])

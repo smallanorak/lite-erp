@@ -25,7 +25,7 @@ public class SysRoleController {
 
     @Operation(summary = "角色列表")
     @GetMapping
-    @PreAuthorize("hasAuthority('sys:role')")
+    @PreAuthorize("hasAuthority('sys:role') or hasRole('VIEWER')")
     public Result<List<SysRole>> list() {
         return Result.ok(roleMapper.selectList(null));
     }
@@ -38,14 +38,14 @@ public class SysRoleController {
 
     @Operation(summary = "全部权限码（含菜单与动作）")
     @GetMapping("/permissions")
-    @PreAuthorize("hasAuthority('sys:role')")
+    @PreAuthorize("hasAuthority('sys:role') or hasRole('VIEWER')")
     public Result<List<SysPermission>> permissions() {
         return Result.ok(permissionService.all());
     }
 
     @Operation(summary = "某角色已授予的权限 ID 列表")
     @GetMapping("/{id}/permissions")
-    @PreAuthorize("hasAuthority('sys:role')")
+    @PreAuthorize("hasAuthority('sys:role') or hasRole('VIEWER')")
     public Result<List<Long>> rolePermissions(@PathVariable Long id) {
         return Result.ok(permissionService.permissionIdsOfRole(TenantContext.getTenantId(), id));
     }

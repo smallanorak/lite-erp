@@ -33,7 +33,7 @@ public class SysEmployeeController {
 
     @Operation(summary = "员工分页")
     @GetMapping
-    @PreAuthorize("hasAuthority('sys:employee')")
+    @PreAuthorize("hasAuthority('sys:employee') or hasRole('VIEWER')")
     public Result<PageResult<EmployeeVO>> page(PageQuery query,
                                                @RequestParam(required = false) Long deptId,
                                                @RequestParam(required = false) Integer status) {

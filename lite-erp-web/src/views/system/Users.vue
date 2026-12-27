@@ -5,7 +5,7 @@
         @keyup.enter="reload" @clear="reload" />
       <el-button @click="reload">查询</el-button>
       <div class="spacer"></div>
-      <el-button type="primary" @click="openCreate"><el-icon><Plus /></el-icon>新增用户</el-button>
+      <el-button type="primary" v-if="can('sys:user')" @click="openCreate"><el-icon><Plus /></el-icon>新增用户</el-button>
     </div>
 
     <div class="card">
@@ -32,7 +32,7 @@
         <el-table-column prop="createdAt" label="创建时间" width="170">
           <template #default="{ row }">{{ formatTime(row.createdAt) }}</template>
         </el-table-column>
-        <el-table-column label="操作" width="200" fixed="right">
+        <el-table-column label="操作" width="200" fixed="right" v-if="can('sys:user')">
           <template #default="{ row }">
             <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
             <el-button link type="warning" @click="resetPassword(row)">重置密码</el-button>
@@ -90,6 +90,10 @@ import { ref, reactive, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { systemApi } from '../../api'
 import { formatTime } from '../../utils/format'
+import { useUserStore } from '../../stores/user'
+
+const userStore = useUserStore()
+const can = (code) => userStore.can(code)
 
 const rows = ref([])
 const total = ref(0)

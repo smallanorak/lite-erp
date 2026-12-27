@@ -130,10 +130,11 @@ const router = createRouter({
 function currentPermissions() {
   try {
     const user = JSON.parse(localStorage.getItem('liteerp_user') || 'null')
-    if (!user) return { admin: false, perms: [] }
-    return { admin: user.admin === true, perms: user.permissions || [] }
+    if (!user) return { admin: false, perms: [], preview: false }
+    const preview = (user.roles || []).includes('VIEWER')
+    return { admin: user.admin === true, perms: user.permissions || [], preview }
   } catch (e) {
-    return { admin: false, perms: [] }
+    return { admin: false, perms: [], preview: false }
   }
 }
 
@@ -146,8 +147,9 @@ router.beforeEach((to) => {
     return { path: '/dashboard' }
   }
   if (to.meta.perm) {
-    const { admin, perms } = currentPermissions()
-    if (!admin && !perms.includes(to.meta.perm)) {
+    const { admin, perms, preview } = currentPermissions()
+    // 演示访客导航全量可见：页面级不拦截，写/管理动作仍由后端按真实权限码 403
+    if (!admin && !preview && !perms.includes(to.meta.perm)) {
       // 不要静默跳首页让人以为点了没反应，把原因带回去
       return { path: '/dashboard', query: { denied: to.meta.title || to.path } }
     }

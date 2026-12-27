@@ -35,14 +35,14 @@ public class WfDefinitionController {
 
     @Operation(summary = "流程列表（含节点）")
     @GetMapping
-    @PreAuthorize("hasAuthority('wf:config')")
+    @PreAuthorize("hasAuthority('wf:config') or hasRole('VIEWER')")
     public Result<List<WfDefinitionVO>> list() {
         return Result.ok(definitionService.list());
     }
 
     @Operation(summary = "可配置的业务类型（已占用的不返回）")
     @GetMapping("/biz-types")
-    @PreAuthorize("hasAuthority('wf:config')")
+    @PreAuthorize("hasAuthority('wf:config') or hasRole('VIEWER')")
     public Result<List<Map<String, String>>> bizTypes(
             @RequestParam(required = false) Long excludeDefId) {
         return Result.ok(definitionService.bizTypes(excludeDefId).stream()
@@ -52,7 +52,7 @@ public class WfDefinitionController {
 
     @Operation(summary = "流程详情")
     @GetMapping("/{id}")
-    @PreAuthorize("hasAuthority('wf:config')")
+    @PreAuthorize("hasAuthority('wf:config') or hasRole('VIEWER')")
     public Result<WfDefinitionVO> detail(@PathVariable Long id) {
         return Result.ok(definitionService.detail(id));
     }

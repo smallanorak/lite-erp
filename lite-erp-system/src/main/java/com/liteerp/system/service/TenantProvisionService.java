@@ -76,12 +76,13 @@ public class TenantProvisionService {
             new RoleTemplate("STAFF", "普通员工", "提单与查询", "SELF", List.of(
                     "menu:dashboard", "menu:purchase", "menu:sales", "menu:inventory", "menu:workflow",
                     "pur:order", "sal:order", "wf:submit", "inv:view")),
-            // 演示/访客账号专用：能浏览所有业务页面和报表，但没有任何写权限，避免演示站被改坏。
-            // 审批中心给到菜单可见（只读看列表），但访客既不是申请人也不是审批人，
-            // 组织架构页不给：那页的部门树要 sys:dept/sys:employee，给了菜单也是空页。
+            // 演示/访客账号专用：全量菜单只读浏览，但没有任何写/审批/管理权限。
+            // 菜单可见码（menu:*）在后端不做接口鉴权，仅用于前端导航展示；
+            // 写/管理动作码（sys:user、wf:config 等）一律不授，对应接口仍按原权限码 403。
             new RoleTemplate("VIEWER", "演示访客", "只读浏览，不能修改任何数据", "SELF", List.of(
                     "menu:dashboard", "menu:masterdata", "menu:purchase", "menu:sales",
                     "menu:inventory", "menu:finance", "menu:system", "menu:workflow",
+                    "menu:staff", "menu:cs",
                     "rpt:view", "inv:view", "fin:view", "sys:audit")));
 
     /**

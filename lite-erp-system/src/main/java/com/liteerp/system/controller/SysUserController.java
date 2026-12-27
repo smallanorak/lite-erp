@@ -31,7 +31,7 @@ public class SysUserController {
 
     @Operation(summary = "用户分页")
     @GetMapping
-    @PreAuthorize("hasAuthority('sys:user')")
+    @PreAuthorize("hasAuthority('sys:user') or hasRole('VIEWER')")
     public Result<PageResult<UserVO>> page(PageQuery query) {
         return Result.ok(userService.pageUsers(query));
     }
@@ -39,8 +39,8 @@ public class SysUserController {
     @Operation(summary = "人员下拉（审批节点指定人、部门负责人）")
     @GetMapping("/options")
     // 只给真正需要选人的三类页面：审批流程配置、部门负责人、员工绑定登录账号。
-    // 不加这层，任何登录账号都能把本租户的账号清单拉下来。
-    @PreAuthorize("hasAnyAuthority('sys:user','sys:dept','sys:employee','wf:config')")
+    // 不加这层，任何登录账号都能把本租户的账号清单拉下来。演示访客只读浏览，一并放行。
+    @PreAuthorize("hasAnyAuthority('sys:user','sys:dept','sys:employee','wf:config') or hasRole('VIEWER')")
     public Result<java.util.List<UserVO>> options(
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) String roleCode) {

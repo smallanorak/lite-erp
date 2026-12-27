@@ -27,11 +27,25 @@ export const useUserStore = defineStore('user', () => {
   const roleNames = computed(() => (user.value?.roles || []).map(roleLabel))
 
   /**
+   * 演示访客（VIEWER）：导航全量可见，只读浏览。
+   * 后端不授予写/管理动作码，写接口仍按真实权限码 403；这里只放开前端菜单与路由的可见性。
+   */
+  const isDemoPreview = computed(() => !isAdmin.value && (user.value?.roles || []).includes('VIEWER'))
+
+  /**
    * 是否拥有某权限码。admin 恒为 true（后端登录时已注入全量权限码，
    * 这里只是兜底：万一 token 是老版本签发的、没有 perms 字段）。
    */
   function can(code) {
     if (isAdmin.value) return true
+    return permissions.value.includes(code)
+  }
+
+  /**
+   * 菜单/导航可见判定。演示访客放行全部菜单可见，动作按钮仍走 {@link can}。
+   */
+  function canMenu(code) {
+    if (isAdmin.value || isDemoPreview.value) return true
     return permissions.value.includes(code)
   }
 
@@ -74,5 +88,5 @@ export const useUserStore = defineStore('user', () => {
     localStorage.setItem('liteerp_user', JSON.stringify(user.value))
   }
 
-  return { token, user, isLoggedIn, isAdmin, permissions, roleNames, can, canAny, login, refresh, logout, markPasswordChanged }
+  return { token, user, isLoggedIn, isAdmin, permissions, roleNames, isDemoPreview, can, canMenu, canAny, login, refresh, logout, markPasswordChanged }
 })

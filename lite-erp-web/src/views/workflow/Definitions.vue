@@ -3,7 +3,7 @@
     <div class="page-toolbar">
       <span class="muted">一个业务类型一条流程；停用后该业务的单据直接确认，不走审批。</span>
       <div class="spacer"></div>
-      <el-button type="primary" @click="openEditor()">
+      <el-button type="primary" v-if="can('wf:config')" @click="openEditor()">
         <el-icon><Plus /></el-icon>新增流程
       </el-button>
     </div>
@@ -36,12 +36,12 @@
             <span class="chain">{{ row.nodes?.map(n => n.name).join(' → ') || '未配置' }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="启用" width="90" align="center">
+        <el-table-column label="启用" width="90" align="center" v-if="can('wf:config')">
           <template #default="{ row }">
             <el-switch :model-value="row.enabled === 1" @change="(v) => toggle(row, v)" />
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="140" fixed="right">
+        <el-table-column label="操作" width="140" fixed="right" v-if="can('wf:config')">
           <template #default="{ row }">
             <el-button link type="primary" @click="openEditor(row)">编辑</el-button>
             <el-popconfirm title="删除后不可恢复，确认删除该流程？" @confirm="remove(row)">
@@ -172,6 +172,10 @@
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { workflowApi, orgApi } from '../../api'
+import { useUserStore } from '../../stores/user'
+
+const userStore = useUserStore()
+const can = (code) => userStore.can(code)
 
 const rows = ref([])
 const roles = ref([])
