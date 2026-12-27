@@ -252,17 +252,17 @@ curl -s http://localhost:8080/actuator/health   # {"status":"UP"}
 | --- | --- |
 | ![首启向导](docs/screenshots/09-setup-wizard.png) | ![授信闸门](docs/screenshots/13-credit-floor.png) |
 
-| 经营报表 · 今日（逾期应收 / 30 天临期） | 报表导出（CSV / 打印） |
+| 经营报表 · 今日（逾期应收 / 30 天临期） | 系统设置（公司信息、智能客服入口） |
 | --- | --- |
-| ![报表今日](docs/screenshots/16-reports-today.png) | ![报表导出](docs/screenshots/11-reports-export.png) |
+| ![报表今日](docs/screenshots/16-reports-today.png) | ![系统设置](docs/screenshots/12-backup.png) |
 
-| 系统设置（公司信息、智能客服入口） | 登录（账套编码可留空） |
+| 登录（账套编码可留空） | 智能客服 · 常用对话（本地话术优先） |
 | --- | --- |
-| ![系统设置](docs/screenshots/12-backup.png) | ![登录](docs/screenshots/01-login.png) |
+| ![登录](docs/screenshots/01-login.png) | ![常用对话](docs/screenshots/18-faq-phrases.png) |
 
-| 智能客服 · 常用对话（本地话术优先） | 智能客服 · 敏感词（命中即拦） |
+| 智能客服 · 敏感词（命中即拦） |  |
 | --- | --- |
-| ![常用对话](docs/screenshots/18-faq-phrases.png) | ![敏感词](docs/screenshots/19-faq-words.png) |
+| ![敏感词](docs/screenshots/19-faq-words.png) |  |
 
 移动端查询与扫码收货（手机视口，窄于 768px 打开后台链接自动进入）：
 

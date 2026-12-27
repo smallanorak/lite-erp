@@ -214,13 +214,13 @@ Three reports for periodic review:
 | --- | --- |
 | ![Setup wizard](docs/screenshots/09-setup-wizard.png) | ![Credit gate](docs/screenshots/13-credit-floor.png) |
 
-| Reports · today (overdue receivables / expiring in 30 days) | Report export (CSV / print) |
+| Reports · today (overdue receivables / expiring in 30 days) | System settings (company profile, assistant entry) |
 | --- | --- |
-| ![Reports today](docs/screenshots/16-reports-today.png) | ![Report export](docs/screenshots/11-reports-export.png) |
+| ![Reports today](docs/screenshots/16-reports-today.png) | ![System settings](docs/screenshots/12-backup.png) |
 
-| System settings (company profile, assistant entry) | Login (tenant code is optional) |
+| Login (tenant code is optional) |  |
 | --- | --- |
-| ![System settings](docs/screenshots/12-backup.png) | ![Login](docs/screenshots/01-login.png) |
+| ![Login](docs/screenshots/01-login.png) |  |
 
 Mobile stock lookup and barcode receiving (phone viewport; opening the admin URL below 768px switches automatically):
 
