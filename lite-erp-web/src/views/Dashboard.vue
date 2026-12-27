@@ -88,8 +88,8 @@
     <div class="card" style="margin-top: 14px">
       <div class="card-title"><strong>快捷入口</strong></div>
       <div class="quick">
-        <el-button @click="$router.push('/pur/orders')">新建采购订单</el-button>
-        <el-button @click="$router.push('/sal/orders')">新建销售订单</el-button>
+        <el-button v-if="userStore.can('pur:order')" @click="$router.push('/pur/orders')">新建采购订单</el-button>
+        <el-button v-if="userStore.can('sal:order')" @click="$router.push('/sal/orders')">新建销售订单</el-button>
         <el-button @click="$router.push('/inv/stocks')">查看库存</el-button>
         <el-button @click="$router.push('/fin/arap')">应收应付</el-button>
         <el-button @click="$router.push('/md/materials')">物料档案</el-button>
@@ -103,8 +103,10 @@
 <script setup>
 import { ref, onMounted } from 'vue'
 import { inventoryApi } from '../api'
+import { useUserStore } from '../stores/user'
 import SetupWizard from '../components/SetupWizard.vue'
 
+const userStore = useUserStore()
 const wizard = ref()
 
 const summary = ref({})
