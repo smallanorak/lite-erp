@@ -3,7 +3,7 @@
 
 用法：
     python scripts/backup.py                       # 默认 admin/admin123 @ 127.0.0.1:8088
-    python scripts/backup.py --out D:\\backups      # 指定输出目录
+    python scripts/backup.py --out <备份输出目录>   # 指定输出目录
     python scripts/backup.py --tenant demo --password xxx
 
 为什么要单独一个脚本而不是只做界面按钮：

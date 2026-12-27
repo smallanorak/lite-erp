@@ -50,7 +50,7 @@ FAQ Platform（检索 + 兜底 + 反馈）
 | 配置 | 环境变量 | 默认值 | 说明 |
 | --- | --- | --- | --- |
 | `enabled` | `LITEERP_FAQ_ENABLED` | `true` | 兜底开关，仅在库中无配置行时生效 |
-| `base-url` | `LITEERP_FAQ_BASE_URL` | 空 | FAQ Platform 服务根，线上写 `https://www.nohub.site/faq` |
+| `base-url` | `LITEERP_FAQ_BASE_URL` | 空 | FAQ Platform 服务根，填部署环境对应的地址 |
 | `app-id` | `LITEERP_FAQ_APP_ID` | 空 | 接入应用标识，来自注册接入或门户申请 |
 | `app-secret` | `LITEERP_FAQ_APP_SECRET` | 空 | 签名密钥（生产必须覆盖） |
 | `secret-key` | `LITEERP_FAQ_SECRET_KEY` | 由 JWT secret 派生 | AppSecret 落库加密的根密钥，开始写密文后必须固定 |
@@ -72,11 +72,11 @@ FAQ Platform（检索 + 兜底 + 反馈）
 
 ### 3.2 环境变量兜底示例
 
-FAQ Platform 与 LiteERP 通常同域不同子路径（线上是 `https://www.nohub.site/faq`）。手工兜底时：
+FAQ Platform 与 LiteERP 通常同域不同子路径。手工兜底时：
 
 ```bash
 LITEERP_FAQ_ENABLED=true
-LITEERP_FAQ_BASE_URL=https://www.nohub.site/faq
+LITEERP_FAQ_BASE_URL=http://<FAQ Platform 服务地址>/faq
 LITEERP_FAQ_APP_ID=<门户「接入管理」里申请的 appId>
 LITEERP_FAQ_APP_SECRET=<对应的 appSecret，只出现一次>
 ```

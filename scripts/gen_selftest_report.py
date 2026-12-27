@@ -13,7 +13,7 @@ from openpyxl.styles import Alignment, Font, PatternFill, Border, Side
 from openpyxl.chart import BarChart, Reference
 from openpyxl.utils import get_column_letter
 
-root = Path(r"D:\workspaces\liteerp")
+root = Path(__file__).resolve().parent.parent
 res = json.loads((root / ".selftest" / "remote-results-2026-12-26.json").read_text(encoding="utf-8"))
 cases = res["cases"]
 

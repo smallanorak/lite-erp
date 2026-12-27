@@ -2,7 +2,7 @@
 import json, re, io
 from pathlib import Path
 
-root = Path(r"D:\workspaces\liteerp")
+root = Path(__file__).resolve().parent.parent
 res = json.loads((root / ".selftest" / "remote-results-2026-12-26.json").read_text(encoding="utf-8"))
 doc_path = root / "docs" / "自测用例-2026-12-26.md"
 doc = doc_path.read_text(encoding="utf-8")
