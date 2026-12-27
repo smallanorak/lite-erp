@@ -3,7 +3,7 @@
 | 项 | 内容 |
 | --- | --- |
 | 版本 | v1.0 |
-| 对应代码 | `D:\workspaces\liteerp`，9 个 Maven 模块 + 1 个前端工程 |
+| 对应代码 | `liteerp` 仓库，9 个 Maven 模块 + 1 个前端工程 |
 | 核心技术 | JDK 17 / Spring Boot 3.3.5 / MyBatis-Plus 3.5.7 / Flyway 10 / Vue 3.5 |
 | 部署形态 | 单进程（可水平扩展）+ MySQL 8 |
 

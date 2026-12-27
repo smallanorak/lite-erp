@@ -4,10 +4,11 @@
 LiteERP 远程自测用例执行器（标准库，不依赖第三方包）。
 
 用法：
-    BASE_URL=https://www.nohub.site ERP_USER=admin ERP_PASSWORD=Erp@2026 \
+    BASE_URL=https://<演示站点域名> ERP_USER=admin ERP_PASSWORD=<口令> \
         python3 scripts/remote_selftest.py
 
 说明：
+- 站点地址与管理员凭据均由环境变量提供，脚本内不硬编码。
 - 只执行可通过 HTTP 接口复现的用例；GUI/打印/移动端/短信/本地回调类用例记为「阻塞-环境未覆盖」。
 - 写操作用时间戳标签建测试数据，尽量自测后清理；只读断言直接复用线上既有种子数据。
 - 结果写入 .selftest/remote-results-<日期>.json，并在控制台打印 Markdown 记录表。
@@ -21,9 +22,11 @@ import urllib.error
 import urllib.request
 from urllib.parse import quote
 
-BASE = os.environ.get("BASE_URL", "https://www.nohub.site").rstrip("/")
+BASE = os.environ.get("BASE_URL", "").rstrip("/")
 ADMIN = os.environ.get("ERP_USER", "admin")
-PWD = os.environ.get("ERP_PASSWORD", "Erp@2026")
+PWD = os.environ.get("ERP_PASSWORD", "")
+if not BASE or not PWD:
+    raise SystemExit("请设置 BASE_URL 与 ERP_PASSWORD 环境变量")
 TAG = str(int(time.time()))[-6:]
 TODAY = datetime.date.today().isoformat()
 
