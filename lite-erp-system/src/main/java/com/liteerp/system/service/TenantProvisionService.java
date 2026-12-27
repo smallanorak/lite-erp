@@ -50,19 +50,23 @@ public class TenantProvisionService {
 
     private static final List<RoleTemplate> ROLE_TEMPLATES = List.of(
             new RoleTemplate("ADMIN", "系统管理员", "全部权限", "ALL", ADMIN_PERMISSIONS),
+            // 业务岗位都要能进审批中心：自己提的单要能看进度，不然提完就看不见下文
             new RoleTemplate("PURCHASER", "采购员", "采购、供应商", "SELF", List.of(
-                    "menu:dashboard", "menu:masterdata", "menu:purchase", "menu:inventory",
-                    "md:edit", "pur:order", "pur:receipt", "pur:return", "inv:view", "rpt:view")),
+                    "menu:dashboard", "menu:masterdata", "menu:purchase", "menu:inventory", "menu:workflow",
+                    "md:edit", "pur:order", "pur:receipt", "pur:return", "inv:view", "rpt:view", "wf:submit")),
             new RoleTemplate("SALES", "销售员", "销售、客户", "SELF", List.of(
-                    "menu:dashboard", "menu:masterdata", "menu:sales", "menu:inventory",
-                    "md:edit", "sal:order", "sal:shipment", "sal:return", "inv:view", "fin:view", "rpt:view")),
+                    "menu:dashboard", "menu:masterdata", "menu:sales", "menu:inventory", "menu:workflow",
+                    "md:edit", "sal:order", "sal:shipment", "sal:return", "inv:view", "fin:view", "rpt:view",
+                    "wf:submit")),
             new RoleTemplate("WAREHOUSE", "仓管员", "库存、出入库", "SELF", List.of(
-                    "menu:dashboard", "menu:purchase", "menu:sales", "menu:inventory",
+                    "menu:dashboard", "menu:purchase", "menu:sales", "menu:inventory", "menu:workflow",
                     "pur:receipt", "sal:shipment", "inv:view", "inv:adjust", "inv:transfer")),
+            // 财务是销售订单审批的第二节点（节点按角色 FINANCE 指定），
+            // 没有 menu:workflow 就进不了审批中心，销售单会永远卡在财务复核
             new RoleTemplate("FINANCE", "财务", "往来账、收付款、发票", "ALL", List.of(
-                    "menu:dashboard", "menu:masterdata", "menu:finance", "menu:inventory",
+                    "menu:dashboard", "menu:masterdata", "menu:finance", "menu:inventory", "menu:workflow",
                     "md:edit", "fin:view", "fin:settle", "fin:reverse", "fin:opening", "fin:invoice",
-                    "inv:view", "rpt:view")),
+                    "inv:view", "rpt:view", "wf:approve")),
             // 部门经理：看单据、批单据，不改基础档案。审批人角色不给 override 码，
             // 否则"超信用放行"又变成一个谁都能点的按钮
             new RoleTemplate("DEPT_MANAGER", "部门经理", "本部门审批与人员维护", "DEPT", List.of(
@@ -72,10 +76,12 @@ public class TenantProvisionService {
             new RoleTemplate("STAFF", "普通员工", "提单与查询", "SELF", List.of(
                     "menu:dashboard", "menu:purchase", "menu:sales", "menu:inventory", "menu:workflow",
                     "pur:order", "sal:order", "wf:submit", "inv:view")),
-            // 演示/访客账号专用：能浏览所有页面和报表，但没有任何写权限，避免演示站被改坏
+            // 演示/访客账号专用：能浏览所有业务页面和报表，但没有任何写权限，避免演示站被改坏。
+            // 审批中心给到菜单可见（只读看列表），但访客既不是申请人也不是审批人，
+            // 组织架构页不给：那页的部门树要 sys:dept/sys:employee，给了菜单也是空页。
             new RoleTemplate("VIEWER", "演示访客", "只读浏览，不能修改任何数据", "SELF", List.of(
                     "menu:dashboard", "menu:masterdata", "menu:purchase", "menu:sales",
-                    "menu:inventory", "menu:finance", "menu:system",
+                    "menu:inventory", "menu:finance", "menu:system", "menu:workflow",
                     "rpt:view", "inv:view", "fin:view", "sys:audit")));
 
     /**

@@ -58,6 +58,7 @@ public enum ErrorCode {
     WF_BIZ_NOT_SUPPORTED(7004, "该业务类型未接入审批"),
     WF_STATUS_INVALID(7005, "审批状态不允许该操作"),
     WF_NO_APPROVER(7006, "流程没有可用的审批人"),
+    WF_SUBMIT_DENIED(7007, "没有发起审批的权限"),
 
     TENANT_INVALID(9001, "租户不存在或已停用"),
     TENANT_DISABLED(9002, "租户已停用"),

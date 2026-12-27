@@ -75,7 +75,8 @@ class WfEngineTest {
         engine = new WfEngineService(definitionMapper, nodeMapper, instanceMapper, taskMapper,
                 handlerProvider, assigneeResolver, new ObjectMapper());
 
-        LoginUser user = new LoginUser(ME, 1L, "demo", "buyer", "采购员", List.of("PURCHASER"), List.of());
+        LoginUser user = new LoginUser(ME, 1L, "demo", "buyer", "采购员", List.of("PURCHASER"),
+                List.of("wf:submit"));
         SecurityContextHolder.getContext().setAuthentication(
                 new UsernamePasswordAuthenticationToken(user, null, List.of()));
     }
@@ -128,6 +129,27 @@ class WfEngineTest {
 
         assertThat(result.isInstant()).isTrue();
         assertThat(result.getMessage()).contains("直接确认");
+        verify(instanceMapper, never()).insert(any(WfInstance.class));
+    }
+
+    @Test
+    @DisplayName("没有 wf:submit 的人提交单据：配置了流程时拒绝，不落实例")
+    void submitRejectsWhenUserLacksSubmitPermission() {
+        WfDefinition def = definition();
+        WfNode node = node(1, "部门经理审批");
+
+        when(instanceMapper.selectCount(any())).thenReturn(0L);
+        when(definitionMapper.selectOne(any())).thenReturn(def);
+        when(nodeMapper.selectList(any())).thenReturn(List.of(node));
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(
+                        new LoginUser(ME, 1L, "demo", "viewer", "访客", List.of("VIEWER"), List.of()),
+                        null, List.of()));
+
+        assertThatThrownBy(() -> engine.submit("PUR_ORDER", 9001L, "CG001", "采购单", BigDecimal.TEN))
+                .isInstanceOf(BizException.class)
+                .extracting(e -> ((BizException) e).getCode())
+                .isEqualTo(7007);
         verify(instanceMapper, never()).insert(any(WfInstance.class));
     }
 

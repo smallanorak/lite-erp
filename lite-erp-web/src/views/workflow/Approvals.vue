@@ -17,7 +17,7 @@
         <el-tab-pane label="我发起的" name="mine" />
       </el-tabs>
 
-      <el-table v-if="tab === 'pending'" :data="rows" v-loading="loading" stripe border>
+      <el-table v-if="tab === 'pending'" :data="rows" v-loading="loading" :empty-text="emptyText" stripe border>
         <el-table-column v-if="pendingPrefs.showCol('单号')" prop="bizNo" label="单号" width="170" />
         <el-table-column v-if="pendingPrefs.showCol('类型')" prop="bizTypeLabel" label="类型" width="110" />
         <el-table-column v-if="pendingPrefs.showCol('申请人')" prop="applicantName" label="申请人" width="110" />
@@ -45,7 +45,7 @@
         </el-table-column>
       </el-table>
 
-      <el-table v-else-if="tab === 'handled'" :data="rows" v-loading="loading" stripe border>
+      <el-table v-else-if="tab === 'handled'" :data="rows" v-loading="loading" :empty-text="emptyText" stripe border>
         <el-table-column v-if="handledPrefs.showCol('单号')" prop="bizNo" label="单号" width="170" />
         <el-table-column v-if="handledPrefs.showCol('类型')" prop="bizTypeLabel" label="类型" width="110" />
         <el-table-column v-if="handledPrefs.showCol('申请人')" prop="applicantName" label="申请人" width="110" />
@@ -66,7 +66,7 @@
         </el-table-column>
       </el-table>
 
-      <el-table v-else :data="mineRows" v-loading="loading" stripe border>
+      <el-table v-else :data="mineRows" v-loading="loading" :empty-text="emptyText" stripe border>
         <el-table-column v-if="minePrefs.showCol('单号')" prop="bizNo" label="单号" width="170" />
         <el-table-column v-if="minePrefs.showCol('流程')" prop="defName" label="流程" width="150" />
         <el-table-column v-if="minePrefs.showCol('摘要')" prop="title" label="摘要" min-width="180" show-overflow-tooltip />
@@ -188,6 +188,17 @@ const pendingPrefs = useColumnPrefs('wf-approvals-pending', ['单号', '类型',
 const handledPrefs = useColumnPrefs('wf-approvals-handled', ['单号', '类型', '申请人', '处理节点', '结果', '意见', '处理时间'])
 const minePrefs = useColumnPrefs('wf-approvals-mine', ['单号', '流程', '摘要', '金额', '状态', '当前节点', '提交时间'])
 const activePrefs = computed(() => (tab.value === 'handled' ? handledPrefs : tab.value === 'mine' ? minePrefs : pendingPrefs))
+
+/* 空表要说清"为什么空、去哪提单"，否则看起来像功能没做 */
+const emptyText = computed(() => {
+  if (tab.value === 'pending') {
+    return '当前没有待你审批的单据。采购订单、销售订单提交后会按流程分派到这里；如果你不是任何流程节点的审批人，这里会一直是空的。'
+  }
+  if (tab.value === 'handled') {
+    return '还没有处理过的审批记录。'
+  }
+  return '你还没有发起过审批。在采购订单或销售订单页把草稿单「提交审批」，单据就会出现在这里。'
+})
 
 const drawer = ref(false)
 const detail = ref(null)

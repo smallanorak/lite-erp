@@ -122,6 +122,11 @@ public class WfEngineService {
         }
 
         LoginUser user = SecurityUtils.currentUser();
+        // 真要走流程时才校验 wf:submit：没配流程的单据在 111-122 行已返回 instant，
+        // 那里放行是刻意的——否则没有审批权限的人连"确认单据"都做不了。
+        if (!isAdmin(user) && !hasPermission(user, "wf:submit")) {
+            throw BizException.of(ErrorCode.WF_SUBMIT_DENIED);
+        }
         // 预检：整条流程一个"非申请人"的审批人都解析不出来时，提交只会一路跳过，
         // 等于自己给自己放行。这种情况直接拒绝并让人去补审批人，不能静默通过。
         // 例外：账套里只有一名管理员（新装系统、个人账套），没有第二个人能批；
@@ -490,6 +495,11 @@ public class WfEngineService {
     /** 申请人是否管理员：决定"没有审批人"时是直接确认还是拦住 */
     private boolean isAdmin(LoginUser user) {
         return user != null && user.getRoles() != null && user.getRoles().contains(FALLBACK_ROLE);
+    }
+
+    /** 是否持有某个权限码：权限码来自登录时下发的 perms，不走二次查库 */
+    private boolean hasPermission(LoginUser user, String code) {
+        return user != null && user.getPermissions() != null && user.getPermissions().contains(code);
     }
 
     /**
